@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Simple Mirror</string>
+
+    <string name="start_subtitle">Spiegeleffekte für deine Fotos</string>
+    <string name="start_section_mirror">Spiegeln</string>
+    <string name="start_pick_photo">Foto auswählen</string>
+    <string name="start_take_photo">Foto aufnehmen</string>
+
+    <string name="editor_title">Spiegeln</string>
+    <string name="editor_preview">Vorschau des Fotos</string>
+
+    <string name="action_back">Zurück</string>
+
+    <string name="error_decode">Dieses Bild kann nicht geöffnet werden.</string>
 </resources>

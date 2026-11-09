@@ -1,0 +1,126 @@
+package de.benjaminseunig.simplemirror.ui.start
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import de.benjaminseunig.simplemirror.R
+import de.benjaminseunig.simplemirror.ui.theme.SimpleMirrorTheme
+
+@Composable
+fun StartScreen(
+    isLoading: Boolean,
+    cameraAvailable: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onPickPhoto: () -> Unit,
+    onTakePhoto: () -> Unit,
+) {
+    Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = stringResource(R.string.start_subtitle),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(40.dp))
+
+            Card(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.start_section_mirror),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Button(
+                        onClick = onPickPhoto,
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ButtonIcon(R.drawable.ic_photo_library)
+                        Text(stringResource(R.string.start_pick_photo))
+                    }
+                    if (cameraAvailable) {
+                        FilledTonalButton(
+                            onClick = onTakePhoto,
+                            enabled = !isLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ButtonIcon(R.drawable.ic_photo_camera)
+                            Text(stringResource(R.string.start_take_photo))
+                        }
+                    }
+                }
+            }
+
+            if (isLoading) {
+                Spacer(Modifier.height(24.dp))
+                CircularProgressIndicator()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ButtonIcon(iconRes: Int) {
+    // Dekorativ: Der Button-Text beschreibt die Aktion bereits.
+    Icon(
+        painter = painterResource(iconRes),
+        contentDescription = null,
+        modifier = Modifier.size(ButtonDefaults.IconSize),
+    )
+    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun StartScreenPreview() {
+    SimpleMirrorTheme(dynamicColor = false) {
+        StartScreen(
+            isLoading = false,
+            cameraAvailable = true,
+            snackbarHostState = SnackbarHostState(),
+            onPickPhoto = {},
+            onTakePhoto = {},
+        )
+    }
+}
