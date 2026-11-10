@@ -7,12 +7,18 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.benjaminseunig.simplemirror.collage.CellCrop
+import de.benjaminseunig.simplemirror.collage.CollageDesign
+import de.benjaminseunig.simplemirror.collage.CollageExporter
 import de.benjaminseunig.simplemirror.collage.CollageLayout
 import de.benjaminseunig.simplemirror.collage.CollageSettings
 import de.benjaminseunig.simplemirror.collage.LayoutCatalog
 import de.benjaminseunig.simplemirror.collage.toBundle
 import de.benjaminseunig.simplemirror.collage.toCollageSettings
+import de.benjaminseunig.simplemirror.image.EXPORT_PREFIX_COLLAGE
 import de.benjaminseunig.simplemirror.image.ImageRepository
+import de.benjaminseunig.simplemirror.image.exportFileName
+import de.benjaminseunig.simplemirror.ui.SaveFailure
+import de.benjaminseunig.simplemirror.ui.toSaveFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -24,6 +30,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.LocalDateTime
 
 data class CollageUiState(
     val isOpen: Boolean = false,
@@ -32,31 +39,47 @@ data class CollageUiState(
     val photos: List<Bitmap> = emptyList(),
     val settings: CollageSettings = CollageSettings(),
     val selectedCell: Int? = null,
+    /** Fortschritt 0..1 während des Exports, sonst null. */
+    val exportProgress: Float? = null,
 ) {
     val layout: CollageLayout? get() = settings.layout
     val availableLayouts: List<CollageLayout> get() = LayoutCatalog.forPhotoCount(photos.size)
+    val isExporting: Boolean get() = exportProgress != null
 }
 
 sealed interface CollageEvent {
+    /** Neue Collage vom Start-Screen. */
     data class OpenPhotos(val uris: List<Uri>) : CollageEvent
+
+    /** „Fotos ändern“: neue Auswahl ersetzt die bisherige, Gestaltung und passendes Layout bleiben. */
+    data class ChangePhotos(val uris: List<Uri>) : CollageEvent
     data object Close : CollageEvent
     data class SelectLayout(val id: String) : CollageEvent
 
     /** null hebt die Auswahl auf. */
     data class SelectCell(val index: Int?) : CollageEvent
     data class UpdateCellTransform(val index: Int, val crop: CellCrop) : CollageEvent
+    data class ResetCrop(val index: Int) : CollageEvent
+    data class SwapCells(val from: Int, val to: Int) : CollageEvent
+    data class ReplacePhoto(val index: Int, val uri: Uri) : CollageEvent
+    data class UpdateDesign(val design: CollageDesign) : CollageEvent
+    data object Save : CollageEvent
 }
 
 sealed interface CollageMessage {
     /** Einzelne Fotos waren nicht lesbar; die Collage wurde mit den übrigen geöffnet (SPEC 9). */
     data class PhotosSkipped(val count: Int) : CollageMessage
 
-    /** Weniger als zwei lesbare Fotos – keine Collage möglich. */
+    /** Weniger als zwei lesbare Fotos – keine (neue) Collage möglich. */
     data object NotEnoughPhotos : CollageMessage
+    data object ReplaceFailed : CollageMessage
+    data object Saved : CollageMessage
+    data class SaveFailed(val reason: SaveFailure) : CollageMessage
 }
 
 class CollageViewModel(
     private val repository: ImageRepository,
+    private val exporter: CollageExporter,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -67,33 +90,43 @@ class CollageViewModel(
     val messages: Flow<CollageMessage> = _messages.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var exportJob: Job? = null
+
+    private enum class LoadMode { NEW, CHANGE, RESTORE }
 
     init {
         // Nach Prozess-Tod: Fotos liegen noch im Cache, nur die Bitmaps werden neu dekodiert.
         savedState.get<Bundle>(KEY_SETTINGS)?.toCollageSettings()?.takeIf { it.photos.isNotEmpty() }?.let { settings ->
             _state.update { it.copy(isOpen = true, isLoading = true, settings = settings) }
-            load { settings.photos.map { File(it.path) } to 0 }
+            load(LoadMode.RESTORE) { settings.photos.map { File(it.path) } to 0 }
         }
     }
 
     fun onEvent(event: CollageEvent) {
         when (event) {
-            is CollageEvent.OpenPhotos -> {
-                _state.update { it.copy(isLoading = true) }
-                load {
-                    val files = repository.importCollage(event.uris)
-                    files to event.uris.size - files.size
-                }
-            }
+            is CollageEvent.OpenPhotos -> load(LoadMode.NEW) { importAll(event.uris) }
+            is CollageEvent.ChangePhotos -> load(LoadMode.CHANGE) { importAll(event.uris) }
             CollageEvent.Close -> {
                 loadJob?.cancel()
                 savedState.remove<Bundle>(KEY_SETTINGS)
-                _state.value = CollageUiState()
+                _state.value = CollageUiState(exportProgress = _state.value.exportProgress)
             }
             is CollageEvent.SelectLayout -> updateSettings { it.withLayout(event.id) }
             is CollageEvent.SelectCell -> _state.update { it.copy(selectedCell = event.index) }
             is CollageEvent.UpdateCellTransform -> updateSettings { it.withCrop(event.index, event.crop) }
+            is CollageEvent.ResetCrop -> updateSettings { it.withCrop(event.index, CellCrop()) }
+            is CollageEvent.SwapCells -> swap(event.from, event.to)
+            is CollageEvent.ReplacePhoto -> replace(event.index, event.uri)
+            is CollageEvent.UpdateDesign -> updateSettings { settings -> settings.withDesign { event.design } }
+            CollageEvent.Save -> save()
         }
+    }
+
+    private suspend fun importAll(uris: List<Uri>): Pair<List<File>, Int> {
+        // Ein laufender Export liest noch die bisherigen Fotos, die nach dem Import gelöscht werden.
+        exportJob?.join()
+        val files = repository.importCollage(uris)
+        return files to uris.size - files.size
     }
 
     private fun updateSettings(transform: (CollageSettings) -> CollageSettings) {
@@ -102,10 +135,47 @@ class CollageViewModel(
         _state.update { it.copy(settings = settings) }
     }
 
-    /** [source] liefert die Dateien und die Zahl bereits beim Kopieren übersprungener Fotos. */
-    private fun load(source: suspend () -> Pair<List<File>, Int>) {
+    private fun swap(from: Int, to: Int) {
+        val photos = _state.value.photos
+        if (from == to || from !in photos.indices || to !in photos.indices) return
+        val swapped = photos.toMutableList().apply {
+            this[from] = photos[to]
+            this[to] = photos[from]
+        }
+        updateSettings { it.swapped(from, to) }
+        _state.update { it.copy(photos = swapped, selectedCell = null) }
+    }
+
+    private fun replace(index: Int, uri: Uri) {
         loadJob?.cancel()
+        _state.update { it.copy(isLoading = true) }
         loadJob = viewModelScope.launch {
+            try {
+                exportJob?.join()
+                val file = repository.importCollage(listOf(uri)).singleOrNull() ?: throw IllegalStateException("Import fehlgeschlagen")
+                val bitmap = runCatching { repository.decodeScaled(file, ImageRepository.COLLAGE_PREVIEW_MAX_EDGE) }
+                    .onFailure { file.delete() }
+                    .getOrThrow()
+                updateSettings { it.replaced(index, file.path) }
+                _state.update { state ->
+                    state.copy(isLoading = false, photos = state.photos.mapIndexed { i, b -> if (i == index) bitmap else b })
+                }
+                repository.retainCollage(_state.value.settings.photos.map { it.path })
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(isLoading = false) }
+                _messages.send(CollageMessage.ReplaceFailed)
+            }
+        }
+    }
+
+    /** [source] liefert die Dateien und die Zahl bereits beim Kopieren übersprungener Fotos. */
+    private fun load(mode: LoadMode, source: suspend () -> Pair<List<File>, Int>) {
+        loadJob?.cancel()
+        _state.update { it.copy(isLoading = true) }
+        loadJob = viewModelScope.launch {
+            val previous = _state.value.settings
             try {
                 val (files, skippedOnImport) = source()
                 val decoded = files.mapNotNull { file ->
@@ -115,29 +185,61 @@ class CollageViewModel(
                 }
                 val skipped = skippedOnImport + files.size - decoded.size
                 if (decoded.size < LayoutCatalog.MIN_PHOTOS) {
-                    savedState.remove<Bundle>(KEY_SETTINGS)
-                    _state.value = CollageUiState()
-                    _messages.send(CollageMessage.NotEnoughPhotos)
+                    fail(mode, previous)
                     return@launch
                 }
-                val previous = _state.value.settings
                 val paths = decoded.map { it.first.path }
-                // Beim Wiederherstellen bleiben Ausschnitte und Layout erhalten, bei neuer Auswahl nicht.
-                val settings = if (previous.photos.map { it.path } == paths) {
-                    previous
-                } else {
-                    previous.withPhotos(paths).copy(layoutId = null)
+                val settings = when (mode) {
+                    LoadMode.NEW -> CollageSettings().withPhotos(paths)
+                    LoadMode.CHANGE -> previous.withPhotos(paths)
+                    LoadMode.RESTORE -> if (previous.photos.map { it.path } == paths) previous else previous.withPhotos(paths)
                 }
                 savedState[KEY_SETTINGS] = settings.toBundle()
-                _state.value = CollageUiState(isOpen = true, photos = decoded.map { it.second }, settings = settings)
+                _state.update {
+                    CollageUiState(isOpen = true, photos = decoded.map { d -> d.second }, settings = settings, exportProgress = it.exportProgress)
+                }
+                repository.retainCollage(paths)
                 if (skipped > 0) _messages.send(CollageMessage.PhotosSkipped(skipped))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                savedState.remove<Bundle>(KEY_SETTINGS)
-                _state.value = CollageUiState()
-                _messages.send(CollageMessage.NotEnoughPhotos)
+                fail(mode, previous)
             }
+        }
+    }
+
+    /** Neue Collage bzw. Wiederherstellung schließen; bei „Fotos ändern“ bleibt die bisherige Collage. */
+    private suspend fun fail(mode: LoadMode, previous: CollageSettings) {
+        if (mode == LoadMode.CHANGE) {
+            repository.retainCollage(previous.photos.map { it.path })
+            _state.update { it.copy(isLoading = false) }
+        } else {
+            savedState.remove<Bundle>(KEY_SETTINGS)
+            repository.retainCollage(emptyList())
+            _state.update { CollageUiState(exportProgress = it.exportProgress) }
+        }
+        _messages.send(CollageMessage.NotEnoughPhotos)
+    }
+
+    private fun save() {
+        if (_state.value.isExporting || _state.value.photos.isEmpty()) return
+        // Momentaufnahme: Weiterbearbeiten während des Exports verändert die gespeicherte Collage nicht.
+        val settings = _state.value.settings
+        _state.update { it.copy(exportProgress = 0f) }
+        exportJob = viewModelScope.launch {
+            val message = try {
+                exporter.export(settings, exportFileName(EXPORT_PREFIX_COLLAGE, LocalDateTime.now())) { progress ->
+                    _state.update { it.copy(exportProgress = progress) }
+                }
+                CollageMessage.Saved
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                CollageMessage.SaveFailed(e.toSaveFailure())
+            } finally {
+                _state.update { it.copy(exportProgress = null) }
+            }
+            _messages.send(message)
         }
     }
 

@@ -11,8 +11,37 @@
     <string name="start_create_collage">Collage erstellen</string>
 
     <string name="collage_title">Collage</string>
-    <string name="collage_layout">Layout</string>
-    <string name="collage_hint">Zelle antippen zum Auswählen, Ziehen verschiebt den Ausschnitt, mit zwei Fingern zoomen.</string>
+    <string name="collage_tab_layout">Layout</string>
+    <string name="collage_tab_design">Gestaltung</string>
+    <string name="collage_change_photos">Fotos ändern</string>
+    <string name="collage_replace">Ersetzen</string>
+    <string name="collage_reset_crop">Ausschnitt zurücksetzen</string>
+    <string name="collage_replace_failed">Dieses Foto kann nicht geöffnet werden.</string>
+
+    <string name="design_aspect">Seitenverhältnis</string>
+    <string name="design_inner_spacing">Innenabstand</string>
+    <string name="design_outer_margin">Außenrand</string>
+    <string name="design_corner_radius">Eckenradius</string>
+    <string name="design_background">Hintergrundfarbe</string>
+    <string name="color_white">Weiß</string>
+    <string name="color_light_gray">Hellgrau</string>
+    <string name="color_gray">Grau</string>
+    <string name="color_dark_gray">Dunkelgrau</string>
+    <string name="color_black">Schwarz</string>
+    <string name="color_primary">Primärfarbe</string>
+    <string name="color_secondary">Sekundärfarbe</string>
+    <string name="color_tertiary">Tertiärfarbe</string>
+    <string name="color_primary_container">Helle Primärfarbe</string>
+    <string name="color_secondary_container">Helle Sekundärfarbe</string>
+    <string name="color_tertiary_container">Helle Tertiärfarbe</string>
+    <string name="color_custom">Eigene Farbe</string>
+    <string name="hsv_hue">Farbton</string>
+    <string name="hsv_saturation">Sättigung</string>
+    <string name="hsv_value">Helligkeit</string>
+    <string name="hsv_preview">Vorschau der gewählten Farbe</string>
+    <string name="action_apply">Übernehmen</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="collage_hint">Antippen wählt eine Zelle, Ziehen verschiebt den Ausschnitt, zwei Finger zoomen. Lange drücken und ziehen tauscht Fotos.</string>
     <!-- „von“ hängt nicht von der Zahl ab, daher keine Plural-Ressource. -->
     <string name="collage_cell" tools:ignore="PluralsCandidate">Foto %1$d von %2$d</string>
     <string name="collage_min_photos">Bitte mindestens 2 Fotos auswählen.</string>
@@ -60,6 +89,8 @@
     <string name="value_grid">%1$d × %1$d</string>
     <string name="value_degrees">%1$d°</string>
     <string name="value_zoom">%1$.1f×</string>
+    <string name="value_percent_decimal">%1$.1f %%</string>
+    <string name="value_aspect">%1$d:%2$d</string>
     <string name="side_left">Links</string>
     <string name="side_right">Rechts</string>
     <string name="side_top">Oben</string>

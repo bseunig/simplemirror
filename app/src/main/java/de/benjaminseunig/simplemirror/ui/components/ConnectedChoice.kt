@@ -1,11 +1,13 @@
 package de.benjaminseunig.simplemirror.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -19,6 +21,7 @@ fun <T> ConnectedChoice(
     selected: T,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ToggleButtonDefaults.contentPaddingFor(ToggleButtonDefaults.size, hasStartIcon = false),
     content: @Composable RowScope.(T) -> Unit,
 ) {
     Row(
@@ -37,6 +40,7 @@ fun <T> ConnectedChoice(
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                contentPadding = contentPadding,
             ) {
                 content(option)
             }

@@ -1,6 +1,10 @@
 package de.benjaminseunig.simplemirror.collage
 
+import de.benjaminseunig.simplemirror.image.PixelSize
+import kotlin.math.ceil
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 enum class AspectRatio(val width: Int, val height: Int) {
     R1_1(1, 1),
@@ -25,7 +29,32 @@ data class CollageDesign(
     val outerMargin: Float = 0.015f,
     val cornerRadius: Float = 0f,
     val backgroundColor: Int = 0xFFFFFFFF.toInt(),
-)
+) {
+    fun normalized() = copy(
+        innerSpacing = innerSpacing.coerceIn(0f, MAX_SPACING),
+        outerMargin = outerMargin.coerceIn(0f, MAX_SPACING),
+        cornerRadius = cornerRadius.coerceIn(0f, MAX_CORNER_RADIUS),
+    )
+
+    /** Eckenradius in Ausgabeeinheiten – wie die Abstände relativ zur kürzeren Kante der ganzen Collage. */
+    fun cornerRadiusPx(width: Float, height: Float): Float = cornerRadius * min(width, height)
+
+    companion object {
+        const val MAX_SPACING = 0.10f
+        const val MAX_CORNER_RADIUS = 0.15f
+        const val EXPORT_LONG_EDGE = 4096
+    }
+}
+
+/** Exportgröße: längere Kante 4096 px, kürzere aus dem Seitenverhältnis (SPEC 4.7). */
+fun AspectRatio.exportSize(): PixelSize {
+    val long = CollageDesign.EXPORT_LONG_EDGE
+    return if (width >= height) {
+        PixelSize(long, (long.toFloat() * height / width).roundToInt())
+    } else {
+        PixelSize((long.toFloat() * width / height).roundToInt(), long)
+    }
+}
 
 /**
  * Zellrechtecke in Ausgabeeinheiten (z. B. Pixel) für eine Fläche von [width] × [height].
@@ -109,6 +138,22 @@ data class CellCrop(
             centerY = focus.second - focusY * newHeight + newHeight / 2,
             zoom = newZoom,
         ).clamped(cellAspect, photoAspect)
+    }
+
+    /**
+     * Dekodiergröße, die ein Foto mit [original] Pixeln für eine Zelle von [cellWidth] × [cellHeight]
+     * Ausgabepixeln braucht: Der sichtbare Ausschnitt soll mindestens so viele Pixel haben wie die Zelle.
+     * Nie größer als das Original (SPEC 4.7: nur so groß wie nötig dekodieren).
+     */
+    fun requiredDecodeSize(original: PixelSize, cellWidth: Float, cellHeight: Float): PixelSize {
+        val visible = visibleRect(cellWidth / cellHeight, original.width.toFloat() / original.height)
+        val scale = max(cellWidth / (visible.width * original.width), cellHeight / (visible.height * original.height))
+        if (scale >= 1f) return original
+        return PixelSize(
+            // Aufrunden, aber Float-Rundungsreste wie 1000,0001 nicht zu 1001 machen.
+            width = ceil(original.width * scale - 1e-3f).toInt().coerceIn(1, original.width),
+            height = ceil(original.height * scale - 1e-3f).toInt().coerceIn(1, original.height),
+        )
     }
 
     companion object {

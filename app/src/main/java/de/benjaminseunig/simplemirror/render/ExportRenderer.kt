@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.Picture
 import android.net.Uri
 import androidx.core.graphics.get
+import de.benjaminseunig.simplemirror.image.BitmapMemory
 import de.benjaminseunig.simplemirror.image.ImageRepository
 import de.benjaminseunig.simplemirror.image.PixelSize
 import kotlinx.coroutines.CancellationException
@@ -107,7 +108,7 @@ class MirrorExporter(private val repository: ImageRepository) {
     }
 
     private suspend fun render(source: File, uniforms: ShaderUniforms, factor: Double, onProgress: (Float) -> Unit): Bitmap {
-        val image = repository.decode(source, hardware = true) { exportSize(it).scaledBy(factor) }
+        val image = repository.decode(source, BitmapMemory.HARDWARE) { exportSize(it).scaledBy(factor) }
         try {
             onProgress(0.35f)
             return withContext(Dispatchers.Default) { renderMirror(image, uniforms, image.width, image.height) }

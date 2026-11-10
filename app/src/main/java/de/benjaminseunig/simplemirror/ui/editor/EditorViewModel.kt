@@ -3,8 +3,6 @@ package de.benjaminseunig.simplemirror.ui.editor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.system.ErrnoException
-import android.system.OsConstants
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,9 +17,10 @@ import de.benjaminseunig.simplemirror.image.EXPORT_PREFIX_MIRROR
 import de.benjaminseunig.simplemirror.image.ImageRepository
 import de.benjaminseunig.simplemirror.image.PixelSize
 import de.benjaminseunig.simplemirror.image.exportFileName
-import de.benjaminseunig.simplemirror.render.ExportRenderException
 import de.benjaminseunig.simplemirror.render.MirrorExporter
 import de.benjaminseunig.simplemirror.render.toShaderUniforms
+import de.benjaminseunig.simplemirror.ui.SaveFailure
+import de.benjaminseunig.simplemirror.ui.toSaveFailure
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -75,7 +74,6 @@ sealed interface EditorMessage {
     data class SaveFailed(val reason: SaveFailure) : EditorMessage
 }
 
-enum class SaveFailure { NO_SPACE, RENDER, OTHER }
 
 class EditorViewModel(
     private val repository: ImageRepository,
@@ -176,17 +174,6 @@ class EditorViewModel(
                 _state.update { it.copy(exportProgress = null) }
             }
             _messages.send(message)
-        }
-    }
-
-    private fun Throwable.toSaveFailure(): SaveFailure {
-        val noSpace = generateSequence(this) { it.cause }.any {
-            (it as? ErrnoException)?.errno == OsConstants.ENOSPC || it.message?.contains("ENOSPC") == true
-        }
-        return when {
-            noSpace -> SaveFailure.NO_SPACE
-            this is ExportRenderException -> SaveFailure.RENDER
-            else -> SaveFailure.OTHER
         }
     }
 

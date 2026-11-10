@@ -1,5 +1,6 @@
 package de.benjaminseunig.simplemirror.collage
 
+import de.benjaminseunig.simplemirror.image.PixelSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -167,5 +168,59 @@ class CollageGeometryTest {
     fun clampedRemovesOutOfRangeWishes() {
         assertEquals(CellCrop(0.5f, 0.5f, 1f), CellCrop(0.9f, 0.1f, 0.5f).clamped(1f, 1f))
         assertEquals(CellCrop(0.875f, 0.125f, 4f), CellCrop(2f, -1f, 8f).clamped(1f, 1f))
+    }
+
+    // --- Export -------------------------------------------------------------------------------
+
+    @Test
+    fun exportSizeHasLongEdge4096() {
+        assertEquals(PixelSize(4096, 4096), AspectRatio.R1_1.exportSize())
+        assertEquals(PixelSize(3277, 4096), AspectRatio.R4_5.exportSize())
+        assertEquals(PixelSize(3072, 4096), AspectRatio.R3_4.exportSize())
+        assertEquals(PixelSize(2731, 4096), AspectRatio.R2_3.exportSize())
+        assertEquals(PixelSize(2304, 4096), AspectRatio.R9_16.exportSize())
+        assertEquals(PixelSize(4096, 3072), AspectRatio.R4_3.exportSize())
+        assertEquals(PixelSize(4096, 2304), AspectRatio.R16_9.exportSize())
+    }
+
+    @Test
+    fun cornerRadiusIsRelativeToTheShorterEdgeOfTheWholeCollage() {
+        // Nicht zur Zelle: so sehen kleine und große Zellen gleich rund aus und die Vorschau wie der Export.
+        val design = CollageDesign(cornerRadius = 0.1f)
+        assertEquals(409.6f, design.cornerRadiusPx(4096f, 4096f), 1e-3f)
+        assertEquals(230.4f, design.cornerRadiusPx(2304f, 4096f), 1e-3f)
+        assertEquals(40f, design.cornerRadiusPx(400f, 500f), 1e-3f)
+    }
+
+    @Test
+    fun decodeSizeIsJustLargeEnoughForTheCell() {
+        // 50-MP-Foto 8160 × 6144 in einer Zelle von 1000 × 1000 px: Cover braucht 1000 px Höhe.
+        val size = CellCrop().requiredDecodeSize(PixelSize(8160, 6144), 1000f, 1000f)
+        assertEquals(1000, size.height)
+        assertEquals(1329, size.width)
+        // Bei Zoom 4 wird nur ein Viertel sichtbar – also wird viermal so groß dekodiert.
+        val zoomed = CellCrop(zoom = 4f).requiredDecodeSize(PixelSize(8160, 6144), 1000f, 1000f)
+        assertEquals(4000, zoomed.height)
+    }
+
+    @Test
+    fun decodeSizeNeverExceedsTheOriginal() {
+        assertEquals(PixelSize(800, 600), CellCrop(zoom = 4f).requiredDecodeSize(PixelSize(800, 600), 4096f, 4096f))
+    }
+
+    @Test
+    fun decodedVisibleSectionCoversTheCell() {
+        val random = Random(3)
+        repeat(500) {
+            val original = PixelSize(random.nextInt(500, 9000), random.nextInt(500, 9000))
+            val cellW = random.nextInt(100, 4096).toFloat()
+            val cellH = random.nextInt(100, 4096).toFloat()
+            val crop = CellCrop(random.nextFloat(), random.nextFloat(), 1f + random.nextFloat() * 3)
+            val decoded = crop.requiredDecodeSize(original, cellW, cellH)
+            val visible = crop.visibleRect(cellW / cellH, decoded.width.toFloat() / decoded.height)
+            val visibleWidth = visible.width * decoded.width
+            val enough = visibleWidth >= cellW - 1f || decoded == original
+            assertTrue("$original $cellW×$cellH $crop → $decoded ($visibleWidth px sichtbar)", enough)
+        }
     }
 }

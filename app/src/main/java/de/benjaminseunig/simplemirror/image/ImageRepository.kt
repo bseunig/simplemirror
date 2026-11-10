@@ -14,6 +14,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
+enum class BitmapMemory { DEFAULT, HARDWARE, SOFTWARE }
+
 /** Laden, Zwischenspeichern und Dekodieren von Fotos – gemeinsam für Spiegel- und Collage-Modus. */
 class ImageRepository(context: Context) {
 
@@ -42,13 +44,14 @@ class ImageRepository(context: Context) {
     }
 
     /**
-     * Kopiert die Fotos einer Collage nach `cacheDir/collage/` und löscht die vorherige Auswahl.
-     * Nicht lesbare Fotos werden übersprungen; die Reihenfolge der übrigen bleibt erhalten.
+     * Kopiert Fotos einer Collage nach `cacheDir/collage/`. Nicht lesbare Fotos werden übersprungen;
+     * die Reihenfolge der übrigen bleibt erhalten. Alte Fotos bleiben liegen, bis [retainCollage]
+     * aufgeräumt hat – so übersteht eine fehlgeschlagene neue Auswahl die bisherige Collage.
      */
     suspend fun importCollage(uris: List<Uri>): List<File> = withContext(Dispatchers.IO) {
         collageDir.mkdirs()
         val stamp = System.currentTimeMillis()
-        val imported = uris.mapIndexedNotNull { index, uri ->
+        uris.mapIndexedNotNull { index, uri ->
             val target = File(collageDir, "photo_${stamp}_$index")
             runCatching {
                 val input = appContext.contentResolver.openInputStream(uri) ?: throw IOException("Quelle nicht lesbar: $uri")
@@ -56,8 +59,11 @@ class ImageRepository(context: Context) {
                 target
             }.onFailure { target.delete() }.getOrNull()
         }
-        collageDir.listFiles()?.filter { it !in imported }?.forEach { it.delete() }
-        imported
+    }
+
+    /** Löscht alle Collage-Fotos im Cache außer [keep]. */
+    suspend fun retainCollage(keep: Collection<String>) = withContext(Dispatchers.IO) {
+        collageDir.listFiles()?.filter { it.path !in keep }?.forEach { it.delete() }
     }
 
     /** Dekodiert [file] mit höchstens [maxEdge] px Kantenlänge in sRGB; EXIF-Ausrichtung ist angewendet. */
@@ -65,19 +71,23 @@ class ImageRepository(context: Context) {
 
     /**
      * Dekodiert [file] in sRGB mit der Größe, die [targetSize] aus der Originalgröße berechnet.
-     * Die Originalgröße berücksichtigt bereits die EXIF-Ausrichtung. Mit [hardware] liegt die Bitmap
-     * nur im Grafikspeicher – passend für das Rendern auf der GPU.
+     * Die Originalgröße berücksichtigt bereits die EXIF-Ausrichtung. [memory] wählt, wo die Pixel liegen:
+     * HARDWARE nur im Grafikspeicher (GPU-Rendern), SOFTWARE im Arbeitsspeicher (Software-Canvas).
      */
     suspend fun decode(
         file: File,
-        hardware: Boolean = false,
+        memory: BitmapMemory = BitmapMemory.DEFAULT,
         targetSize: (PixelSize) -> PixelSize,
     ): Bitmap = withContext(Dispatchers.IO) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
             val target = targetSize(PixelSize(info.size.width, info.size.height))
             decoder.setTargetSize(target.width, target.height)
             decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
-            if (hardware) decoder.allocator = ImageDecoder.ALLOCATOR_HARDWARE
+            decoder.allocator = when (memory) {
+                BitmapMemory.DEFAULT -> ImageDecoder.ALLOCATOR_DEFAULT
+                BitmapMemory.HARDWARE -> ImageDecoder.ALLOCATOR_HARDWARE
+                BitmapMemory.SOFTWARE -> ImageDecoder.ALLOCATOR_SOFTWARE
+            }
         }
     }
 

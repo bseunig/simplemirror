@@ -8,7 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -33,6 +33,7 @@ class CollagePreviewTest {
 
     private var crops by mutableStateOf(List(2) { CellCrop() })
     private var selected by mutableStateOf<Int?>(null)
+    private val swaps = mutableListOf<Pair<Int, Int>>()
 
     private fun showCollage() {
         // Fotos 4:3 in hochkant-schmalen Zellen: waagerecht ist Spielraum zum Verschieben.
@@ -47,6 +48,7 @@ class CollagePreviewTest {
                 cellDescriptions = listOf("Foto 1", "Foto 2"),
                 onSelectCell = { selected = it },
                 onCropChange = { index, crop -> crops = crops.toMutableList().also { it[index] = crop } },
+                onSwap = { from, to -> swaps += from to to },
                 modifier = Modifier.size(400.dp),
             )
         }
@@ -90,5 +92,35 @@ class CollagePreviewTest {
         compose.waitForIdle()
         assertEquals(null, selected)
         assertEquals(List(2) { CellCrop() }, crops)
+    }
+
+    @Test
+    fun longPressAndDragOntoAnotherCellSwaps() {
+        showCollage()
+        compose.onNodeWithContentDescription("Foto 1").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            // Zelle 2 liegt rechts daneben: um eine Zellbreite nach rechts ziehen.
+            moveBy(Offset(width / 2f, 0f))
+            moveBy(Offset(width / 2f, 0f))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(listOf(0 to 1), swaps)
+        assertEquals(List(2) { CellCrop() }, crops)
+        assertEquals(null, selected)
+    }
+
+    @Test
+    fun longPressReleasedOnTheSameCellDoesNotSwap() {
+        showCollage()
+        compose.onNodeWithContentDescription("Foto 1").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveBy(Offset(5f, 5f))
+            up()
+        }
+        compose.waitForIdle()
+        assertEquals(emptyList<Pair<Int, Int>>(), swaps)
     }
 }

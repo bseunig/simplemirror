@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.benjaminseunig.simplemirror.R
+import de.benjaminseunig.simplemirror.collage.CollageExporter
 import de.benjaminseunig.simplemirror.collage.LayoutCatalog
 import de.benjaminseunig.simplemirror.image.ImageRepository
 import de.benjaminseunig.simplemirror.render.MirrorExporter
@@ -34,7 +35,6 @@ import de.benjaminseunig.simplemirror.ui.editor.EditorEvent
 import de.benjaminseunig.simplemirror.ui.editor.EditorMessage
 import de.benjaminseunig.simplemirror.ui.editor.EditorScreen
 import de.benjaminseunig.simplemirror.ui.editor.EditorViewModel
-import de.benjaminseunig.simplemirror.ui.editor.SaveFailure
 import de.benjaminseunig.simplemirror.ui.start.StartScreen
 import kotlinx.coroutines.launch
 
@@ -47,7 +47,7 @@ fun SimpleMirrorApp() {
     }
     val editorState by editorViewModel.state.collectAsStateWithLifecycle()
     val collageViewModel: CollageViewModel = viewModel {
-        CollageViewModel(repository, createSavedStateHandle())
+        CollageViewModel(repository, CollageExporter(repository), createSavedStateHandle())
     }
     val collageState by collageViewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -60,13 +60,7 @@ fun SimpleMirrorApp() {
                 is EditorMessage.Saved -> message.reducedTo?.let {
                     resources.getString(R.string.saved_reduced, it.width, it.height)
                 } ?: resources.getString(R.string.saved)
-                is EditorMessage.SaveFailed -> resources.getString(
-                    when (message.reason) {
-                        SaveFailure.NO_SPACE -> R.string.save_failed_no_space
-                        SaveFailure.RENDER -> R.string.save_failed_render
-                        SaveFailure.OTHER -> R.string.save_failed
-                    },
-                )
+                is EditorMessage.SaveFailed -> resources.getString(message.reason.textRes())
             }
             snackbarHostState.showSnackbar(text)
         }
@@ -77,6 +71,9 @@ fun SimpleMirrorApp() {
                 is CollageMessage.PhotosSkipped ->
                     resources.getQuantityString(R.plurals.collage_photos_skipped, message.count, message.count)
                 CollageMessage.NotEnoughPhotos -> resources.getString(R.string.collage_not_enough_photos)
+                CollageMessage.ReplaceFailed -> resources.getString(R.string.collage_replace_failed)
+                CollageMessage.Saved -> resources.getString(R.string.saved)
+                is CollageMessage.SaveFailed -> resources.getString(message.reason.textRes())
             }
             snackbarHostState.showSnackbar(text)
         }
@@ -94,6 +91,7 @@ fun SimpleMirrorApp() {
         if (saved && uri != null) editorViewModel.onEvent(EditorEvent.OpenImage(uri))
     }
     // Collage: 2–9 Fotos; bei nur einem Foto Hinweis und Auswahl erneut anbieten (SPEC 9).
+    // Ist die Collage schon offen, ersetzt die Auswahl die bisherige („Fotos ändern“).
     val scope = rememberCoroutineScope()
     lateinit var pickCollage: ManagedActivityResultLauncher<PickVisualMediaRequest, List<Uri>>
     pickCollage = rememberLauncherForActivityResult(
@@ -110,8 +108,17 @@ fun SimpleMirrorApp() {
                     pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 }
             }
+            collageViewModel.state.value.isOpen -> collageViewModel.onEvent(CollageEvent.ChangePhotos(uris))
             else -> collageViewModel.onEvent(CollageEvent.OpenPhotos(uris))
         }
+    }
+
+    // „Ersetzen“ für eine Zelle; der Index muss einen Prozess-Tod während der Auswahl überstehen.
+    var pendingReplace by rememberSaveable { mutableStateOf<Int?>(null) }
+    val pickReplacement = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val index = pendingReplace
+        pendingReplace = null
+        if (uri != null && index != null) collageViewModel.onEvent(CollageEvent.ReplacePhoto(index, uri))
     }
 
     val cameraAvailable = remember {
@@ -121,7 +128,18 @@ fun SimpleMirrorApp() {
     if (editorState.isOpen) {
         EditorScreen(state = editorState, snackbarHostState = snackbarHostState, onEvent = editorViewModel::onEvent)
     } else if (collageState.isOpen) {
-        CollageScreen(state = collageState, snackbarHostState = snackbarHostState, onEvent = collageViewModel::onEvent)
+        CollageScreen(
+            state = collageState,
+            snackbarHostState = snackbarHostState,
+            onEvent = collageViewModel::onEvent,
+            onChangePhotos = {
+                pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onReplacePhoto = { index ->
+                pendingReplace = index
+                pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+        )
     } else {
         StartScreen(
             isLoading = editorState.isLoading || collageState.isLoading,
@@ -140,4 +158,10 @@ fun SimpleMirrorApp() {
             },
         )
     }
+}
+
+private fun SaveFailure.textRes(): Int = when (this) {
+    SaveFailure.NO_SPACE -> R.string.save_failed_no_space
+    SaveFailure.RENDER -> R.string.save_failed_render
+    SaveFailure.OTHER -> R.string.save_failed
 }
