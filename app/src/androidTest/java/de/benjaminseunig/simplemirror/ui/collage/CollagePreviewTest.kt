@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
@@ -122,5 +123,18 @@ class CollagePreviewTest {
         }
         compose.waitForIdle()
         assertEquals(emptyList<Pair<Int, Int>>(), swaps)
+    }
+
+    @Test
+    fun accessibilityActionSwapsWithNextCell() {
+        showCollage()
+        performAction("Foto 1", "Mit nächstem Foto tauschen")
+        performAction("Foto 2", "Mit vorherigem Foto tauschen")
+        assertEquals(listOf(0 to 1, 1 to 0), swaps)
+    }
+
+    private fun performAction(cell: String, label: String) {
+        val actions = compose.onNodeWithContentDescription(cell).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle { actions.single { it.label == label }.action() }
     }
 }

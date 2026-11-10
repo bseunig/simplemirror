@@ -42,8 +42,11 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import de.benjaminseunig.simplemirror.R
 import de.benjaminseunig.simplemirror.collage.CellCrop
 import de.benjaminseunig.simplemirror.collage.CollageDesign
 import de.benjaminseunig.simplemirror.collage.CollageLayout
@@ -85,6 +89,9 @@ fun CollagePreview(
     modifier: Modifier = Modifier,
 ) {
     val images = remember(photos) { photos.map { it.asImageBitmap() } }
+    // Tauschen per langem Drücken und Ziehen ist mit TalkBack nicht möglich, daher zusätzlich als Aktionen.
+    val swapPrevious = stringResource(R.string.collage_swap_previous)
+    val swapNext = stringResource(R.string.collage_swap_next)
     Box(modifier, contentAlignment = Alignment.Center) {
         BoxWithConstraints(
             Modifier
@@ -113,6 +120,10 @@ fun CollagePreview(
                     lifted = swap?.from == index,
                     swapTarget = target == index,
                     description = cellDescriptions[index],
+                    swapActions = buildList {
+                        if (index > 0) add(CustomAccessibilityAction(swapPrevious) { onSwap(index, index - 1); true })
+                        if (index < bounds.lastIndex) add(CustomAccessibilityAction(swapNext) { onSwap(index, index + 1); true })
+                    },
                     onTap = { onSelectCell(if (index == selectedCell) null else index) },
                     onCropChange = { onCropChange(index, it) },
                     onSwapMove = { local -> swap = SwapDrag(index, Offset(rect.left + local.x, rect.top + local.y)) },
@@ -162,6 +173,7 @@ private fun CollageCell(
     lifted: Boolean,
     swapTarget: Boolean,
     description: String,
+    swapActions: List<CustomAccessibilityAction>,
     onTap: () -> Unit,
     onCropChange: (CellCrop) -> Unit,
     onSwapMove: (Offset) -> Unit,
@@ -186,6 +198,7 @@ private fun CollageCell(
                 contentDescription = description
                 role = Role.Button
                 this.selected = selected
+                customActions = swapActions
                 onClick {
                     onTapState()
                     true

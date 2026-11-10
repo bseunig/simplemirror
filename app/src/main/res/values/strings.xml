@@ -51,10 +51,15 @@
         <item quantity="other">%d Fotos konnten nicht geöffnet werden und wurden übersprungen.</item>
     </plurals>
     <string name="action_choose_again">Erneut auswählen</string>
+    <string name="collage_swap_previous">Mit vorherigem Foto tauschen</string>
+    <string name="collage_swap_next">Mit nächstem Foto tauschen</string>
 
     <string name="editor_preview">Vorschau des Ergebnisses</string>
     <string name="editor_hint_compare">Gedrückt halten zeigt das Original.</string>
     <string name="editor_hint_drag">Gedrückt halten zeigt das Original, Ziehen verschiebt Achse bzw. Zentrum.</string>
+    <string name="editor_original_shown">Original wird angezeigt</string>
+    <string name="action_show_original">Original anzeigen</string>
+    <string name="action_show_result">Ergebnis anzeigen</string>
 
     <string name="effect_original">Original</string>
     <string name="effect_mirror_h">Links ↔ Rechts</string>

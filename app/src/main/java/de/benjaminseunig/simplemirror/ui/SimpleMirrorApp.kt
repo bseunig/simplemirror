@@ -4,9 +4,19 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.activity.compose.ManagedActivityResultLauncher
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
@@ -36,6 +46,7 @@ import de.benjaminseunig.simplemirror.ui.editor.EditorMessage
 import de.benjaminseunig.simplemirror.ui.editor.EditorScreen
 import de.benjaminseunig.simplemirror.ui.editor.EditorViewModel
 import de.benjaminseunig.simplemirror.ui.start.StartScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -125,38 +136,89 @@ fun SimpleMirrorApp() {
         Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(context.packageManager) != null
     }
 
-    if (editorState.isOpen) {
-        EditorScreen(state = editorState, snackbarHostState = snackbarHostState, onEvent = editorViewModel::onEvent)
-    } else if (collageState.isOpen) {
-        CollageScreen(
-            state = collageState,
-            snackbarHostState = snackbarHostState,
-            onEvent = collageViewModel::onEvent,
-            onChangePhotos = {
-                pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onReplacePhoto = { index ->
-                pendingReplace = index
-                pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-        )
-    } else {
-        StartScreen(
-            isLoading = editorState.isLoading || collageState.isLoading,
-            cameraAvailable = cameraAvailable,
-            snackbarHostState = snackbarHostState,
-            onPickPhoto = {
-                pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onTakePhoto = {
-                val uri = repository.createCaptureUri()
-                pendingCapture = uri
-                takePhoto.launch(uri)
-            },
-            onCreateCollage = {
-                pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-        )
+    val screen = when {
+        editorState.isOpen -> Screen.EDITOR
+        collageState.isOpen -> Screen.COLLAGE
+        else -> Screen.START
+    }
+    val transitionState = remember { SeekableTransitionState(screen) }
+    LaunchedEffect(screen) { transitionState.animateTo(screen) }
+
+    // Predictive Back: Während der Geste schrumpft der Editor und der Start-Screen erscheint dahinter;
+    // erst beim Loslassen wird der Editor geschlossen, beim Abbrechen springt er zurück.
+    PredictiveBackHandler(enabled = screen != Screen.START) { progress ->
+        try {
+            progress.collect { transitionState.seekTo(it.progress, Screen.START) }
+            when (screen) {
+                Screen.EDITOR -> editorViewModel.onEvent(EditorEvent.Close)
+                Screen.COLLAGE -> collageViewModel.onEvent(CollageEvent.Close)
+                Screen.START -> Unit
+            }
+        } catch (e: CancellationException) {
+            scope.launch { transitionState.animateTo(transitionState.currentState) }
+            throw e
+        }
+    }
+
+    // Beim Schließen zeigt der ausgeblendete Editor bis zum Ende der Animation seinen letzten Zustand.
+    val shownEditor = remember { LastOpen(editorState) }.update(editorState, editorState.isOpen)
+    val shownCollage = remember { LastOpen(collageState) }.update(collageState, collageState.isOpen)
+    val motion = MaterialTheme.motionScheme
+    val transition = rememberTransition(transitionState, label = "screen")
+    // Feste Schichtung: Der Start-Screen liegt unten, die Editoren darüber. So schrumpft beim
+    // Zurückwischen der Editor über dem Start-Screen, statt von ihm verdeckt zu werden.
+    Box {
+        transition.AnimatedVisibility(
+            visible = { it == Screen.START },
+            enter = fadeIn(motion.defaultEffectsSpec()),
+            exit = fadeOut(motion.defaultEffectsSpec()),
+        ) {
+            StartScreen(
+                isLoading = editorState.isLoading || collageState.isLoading,
+                cameraAvailable = cameraAvailable,
+                snackbarHostState = snackbarHostState,
+                onPickPhoto = {
+                    pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onTakePhoto = {
+                    val uri = repository.createCaptureUri()
+                    pendingCapture = uri
+                    takePhoto.launch(uri)
+                },
+                onCreateCollage = {
+                    pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+        }
+        val enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f)
+        val exit = fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.9f)
+        transition.AnimatedVisibility(visible = { it == Screen.EDITOR }, enter = enter, exit = exit) {
+            EditorScreen(state = shownEditor, snackbarHostState = snackbarHostState, onEvent = editorViewModel::onEvent)
+        }
+        transition.AnimatedVisibility(visible = { it == Screen.COLLAGE }, enter = enter, exit = exit) {
+            CollageScreen(
+                state = shownCollage,
+                snackbarHostState = snackbarHostState,
+                onEvent = collageViewModel::onEvent,
+                onChangePhotos = {
+                    pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                onReplacePhoto = { index ->
+                    pendingReplace = index
+                    pickReplacement.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            )
+        }
+    }
+}
+
+private enum class Screen { START, EDITOR, COLLAGE }
+
+/** Merkt sich den letzten Wert, für den [update] mit `isOpen = true` aufgerufen wurde. */
+private class LastOpen<T>(private var value: T) {
+    fun update(current: T, isOpen: Boolean): T {
+        if (isOpen) value = current
+        return value
     }
 }
 

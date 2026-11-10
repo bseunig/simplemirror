@@ -8,21 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +31,7 @@ import de.benjaminseunig.simplemirror.R
 import de.benjaminseunig.simplemirror.collage.AspectRatio
 import de.benjaminseunig.simplemirror.collage.CollageDesign
 import de.benjaminseunig.simplemirror.ui.components.ConnectedChoice
-import de.benjaminseunig.simplemirror.ui.components.HsvColorDialog
+import de.benjaminseunig.simplemirror.ui.components.LabeledSlider
 
 private data class ColorPreset(@param:StringRes val label: Int, val color: Color)
 
@@ -48,6 +40,7 @@ private data class ColorPreset(@param:StringRes val label: Int, val color: Color
 fun CollageDesignControls(
     design: CollageDesign,
     onChange: (CollageDesign) -> Unit,
+    onPickCustomColor: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,29 +65,23 @@ fun CollageDesignControls(
         PercentSlider(R.string.design_corner_radius, design.cornerRadius, CollageDesign.MAX_CORNER_RADIUS) {
             onChange(design.copy(cornerRadius = it))
         }
-        BackgroundColorChoice(design.backgroundColor) { onChange(design.copy(backgroundColor = it)) }
+        BackgroundColorChoice(design.backgroundColor, { onChange(design.copy(backgroundColor = it)) }, onPickCustomColor)
     }
 }
 
 @Composable
 private fun PercentSlider(@StringRes label: Int, value: Float, max: Float, onChange: (Float) -> Unit) {
-    Column {
-        Row {
-            Text(stringResource(label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.value_percent_decimal, value * 100),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        val state = remember(max) { SliderState(value, trackRange = 0f..max) }
-        state.value = value
-        Slider(state = state, onValueChange = onChange)
-    }
+    LabeledSlider(
+        label = label,
+        valueText = stringResource(R.string.value_percent_decimal, value * 100),
+        value = value,
+        range = 0f..max,
+        onChange = onChange,
+    )
 }
 
 @Composable
-private fun BackgroundColorChoice(selected: Int, onSelect: (Int) -> Unit) {
+private fun BackgroundColorChoice(selected: Int, onSelect: (Int) -> Unit, onPickCustom: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val presets = listOf(
         ColorPreset(R.string.color_white, Color.White),
@@ -109,7 +96,6 @@ private fun BackgroundColorChoice(selected: Int, onSelect: (Int) -> Unit) {
         ColorPreset(R.string.color_secondary_container, scheme.secondaryContainer),
         ColorPreset(R.string.color_tertiary_container, scheme.tertiaryContainer),
     )
-    var showPicker by rememberSaveable { mutableStateOf(false) }
     val isCustom = presets.none { it.color.toArgb() == selected }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -127,20 +113,10 @@ private fun BackgroundColorChoice(selected: Int, onSelect: (Int) -> Unit) {
                 color = if (isCustom) Color(selected) else scheme.surfaceContainerHighest,
                 label = stringResource(R.string.color_custom),
                 selected = isCustom,
-                onClick = { showPicker = true },
+                onClick = onPickCustom,
                 icon = R.drawable.ic_palette,
             )
         }
-    }
-    if (showPicker) {
-        HsvColorDialog(
-            initialColor = selected,
-            onDismiss = { showPicker = false },
-            onConfirm = {
-                showPicker = false
-                onSelect(it)
-            },
-        )
     }
 }
 

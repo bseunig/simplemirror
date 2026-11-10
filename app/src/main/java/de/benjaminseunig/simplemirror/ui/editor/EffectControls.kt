@@ -3,6 +3,12 @@ package de.benjaminseunig.simplemirror.ui.editor
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,11 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +55,7 @@ import de.benjaminseunig.simplemirror.render.createMirrorShader
 import de.benjaminseunig.simplemirror.render.mirrorTiledShader
 import de.benjaminseunig.simplemirror.render.toShaderUniforms
 import de.benjaminseunig.simplemirror.ui.components.ConnectedChoice
+import de.benjaminseunig.simplemirror.ui.components.LabeledSlider
 import kotlin.math.roundToInt
 
 @StringRes
@@ -99,7 +105,16 @@ private fun EffectThumbnail(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "border",
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 3.dp else 1.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "borderWidth",
+    )
     Column(
         modifier = Modifier
             .width(88.dp)
@@ -109,7 +124,7 @@ private fun EffectThumbnail(
         var box = Modifier
             .size(72.dp)
             .clip(shape)
-            .border(if (selected) 3.dp else 1.dp, borderColor, shape)
+            .border(borderWidth, borderColor, shape)
         if (thumbnail != null) {
             val shader = remember(thumbnail) { createMirrorShader(mirrorTiledShader(thumbnail)) }
             // Nur bei Muster- oder Bildwechsel aktualisieren, nicht bei jeder Slider-Bewegung; ohne Tunnel.
@@ -202,9 +217,13 @@ private fun TunnelControls(tunnel: TunnelParams, onEvent: (EditorEvent) -> Unit)
         )
         Switch(checked = tunnel.enabled, onCheckedChange = null)
     }
-    AnimatedVisibility(visible = tunnel.enabled) {
+    AnimatedVisibility(
+        visible = tunnel.enabled,
+        enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+        exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            ValueSlider(
+            LabeledSlider(
                 label = R.string.tunnel_levels,
                 valueText = tunnel.levels.toString(),
                 value = tunnel.levels.toFloat(),
@@ -214,7 +233,7 @@ private fun TunnelControls(tunnel: TunnelParams, onEvent: (EditorEvent) -> Unit)
             PercentSlider(R.string.tunnel_scale, tunnel.scale, TunnelParams.SCALE_MIN..TunnelParams.SCALE_MAX) {
                 update(TunnelParam.SCALE, it)
             }
-            ValueSlider(
+            LabeledSlider(
                 label = R.string.tunnel_rotation,
                 valueText = stringResource(R.string.value_degrees, tunnel.rotation.roundToInt()),
                 value = tunnel.rotation,
@@ -243,20 +262,20 @@ private fun RadialControls(
     param: (Param, Float) -> Unit,
 ) {
     // 14 mögliche Werte passen nicht in eine Button-Gruppe, daher ein Slider mit Rasterung.
-    ValueSlider(
+    LabeledSlider(
         label = R.string.param_segments,
         valueText = params.segments.toString(),
         value = params.segments.toFloat(),
         range = RadialParams.SEGMENTS.first.toFloat()..RadialParams.SEGMENTS.last.toFloat(),
         steps = RadialParams.SEGMENTS.last - RadialParams.SEGMENTS.first - 1,
     ) { param(Param.COUNT, it) }
-    ValueSlider(
+    LabeledSlider(
         label = R.string.param_rotation,
         valueText = stringResource(R.string.value_degrees, params.rotation.roundToInt()),
         value = params.rotation,
         range = 0f..RadialParams.ROTATION_MAX,
     ) { param(Param.ROTATION, it) }
-    ValueSlider(
+    LabeledSlider(
         label = R.string.param_zoom,
         valueText = stringResource(R.string.value_zoom, params.zoom),
         value = params.zoom,
@@ -275,41 +294,13 @@ private fun PercentSlider(
     range: ClosedFloatingPointRange<Float>,
     onChange: (Float) -> Unit,
 ) {
-    ValueSlider(
+    LabeledSlider(
         label = label,
         valueText = stringResource(R.string.value_percent, (value * 100).roundToInt()),
         value = value,
         range = range,
         onChange = onChange,
     )
-}
-
-@Composable
-private fun ValueSlider(
-    @StringRes label: Int,
-    valueText: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    steps: Int = 0,
-    onChange: (Float) -> Unit,
-) {
-    Column {
-        Row {
-            Text(
-                text = stringResource(label),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        val state = remember(range, steps) { SliderState(value, steps, range) }
-        state.value = value
-        Slider(state = state, onValueChange = onChange)
-    }
 }
 
 @Composable

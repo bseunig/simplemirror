@@ -25,10 +25,15 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import de.benjaminseunig.simplemirror.R
 import de.benjaminseunig.simplemirror.effect.EffectSettings
 import de.benjaminseunig.simplemirror.render.MirrorShader
 import de.benjaminseunig.simplemirror.render.ShaderUniforms
@@ -63,11 +68,25 @@ fun MirrorPreview(
         label = "original",
     )
 
+    val originalShown = stringResource(R.string.editor_original_shown)
+    val showOriginalLabel = stringResource(R.string.action_show_original)
+    val showResultLabel = stringResource(R.string.action_show_result)
+
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .aspectRatio(bitmap.width.toFloat() / bitmap.height)
-                .semantics { this.contentDescription = contentDescription }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    // Gedrückthalten ist mit TalkBack kaum möglich: Vergleich zusätzlich als Aktion zum Umschalten.
+                    if (showOriginal) stateDescription = originalShown
+                    customActions = listOf(
+                        CustomAccessibilityAction(if (showOriginal) showResultLabel else showOriginalLabel) {
+                            showOriginal = !showOriginal
+                            true
+                        },
+                    )
+                }
                 .pointerInput(Unit) {
                     fun report(change: PointerInputChange) {
                         currentOnPositionChange(
