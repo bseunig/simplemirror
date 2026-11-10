@@ -15,16 +15,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.benjaminseunig.simplemirror.R
 import de.benjaminseunig.simplemirror.image.ImageRepository
+import de.benjaminseunig.simplemirror.render.MirrorExporter
 import de.benjaminseunig.simplemirror.ui.editor.EditorEvent
 import de.benjaminseunig.simplemirror.ui.editor.EditorMessage
 import de.benjaminseunig.simplemirror.ui.editor.EditorScreen
 import de.benjaminseunig.simplemirror.ui.editor.EditorViewModel
+import de.benjaminseunig.simplemirror.ui.editor.SaveFailure
 import de.benjaminseunig.simplemirror.ui.start.StartScreen
 
 @Composable
@@ -32,17 +34,28 @@ fun SimpleMirrorApp() {
     val context = LocalContext.current
     val repository = remember { ImageRepository(context) }
     val editorViewModel: EditorViewModel = viewModel {
-        EditorViewModel(repository, createSavedStateHandle())
+        EditorViewModel(repository, MirrorExporter(repository), createSavedStateHandle())
     }
     val editorState by editorViewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val decodeFailedText = stringResource(R.string.error_decode)
+    val resources = LocalResources.current
     LaunchedEffect(editorViewModel) {
         editorViewModel.messages.collect { message ->
-            when (message) {
-                EditorMessage.DecodeFailed -> snackbarHostState.showSnackbar(decodeFailedText)
+            val text = when (message) {
+                EditorMessage.DecodeFailed -> resources.getString(R.string.error_decode)
+                is EditorMessage.Saved -> message.reducedTo?.let {
+                    resources.getString(R.string.saved_reduced, it.width, it.height)
+                } ?: resources.getString(R.string.saved)
+                is EditorMessage.SaveFailed -> resources.getString(
+                    when (message.reason) {
+                        SaveFailure.NO_SPACE -> R.string.save_failed_no_space
+                        SaveFailure.RENDER -> R.string.save_failed_render
+                        SaveFailure.OTHER -> R.string.save_failed
+                    },
+                )
             }
+            snackbarHostState.showSnackbar(text)
         }
     }
 
@@ -62,7 +75,7 @@ fun SimpleMirrorApp() {
     }
 
     if (editorState.isOpen) {
-        EditorScreen(state = editorState, onEvent = editorViewModel::onEvent)
+        EditorScreen(state = editorState, snackbarHostState = snackbarHostState, onEvent = editorViewModel::onEvent)
     } else {
         StartScreen(
             isLoading = editorState.isLoading,

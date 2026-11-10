@@ -2,8 +2,6 @@ package de.benjaminseunig.simplemirror.render
 
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Picture
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -28,18 +26,7 @@ class MirrorShaderTest {
 
     private fun render(uniforms: ShaderUniforms, width: Int = 64, height: Int = 32): Pair<Bitmap, Bitmap> {
         val source = testImage(width, height)
-        val shader = createMirrorShader(mirrorTiledShader(source, linear = false))
-        shader.setUniforms(uniforms, width.toFloat(), height.toFloat(), width.toFloat(), height.toFloat())
-        return source to renderOnGpu(Paint().apply { this.shader = shader }, width, height)
-    }
-
-    // RuntimeShader läuft nur auf der GPU: Ein Picture mit GPU-Features rendert Android als HARDWARE-Bitmap.
-    private fun renderOnGpu(paint: Paint, width: Int, height: Int): Bitmap {
-        val picture = Picture()
-        picture.beginRecording(width, height).drawPaint(paint)
-        picture.endRecording()
-        val hardware = Bitmap.createBitmap(picture, width, height, Bitmap.Config.HARDWARE)
-        return hardware.copy(Bitmap.Config.ARGB_8888, false).also { hardware.recycle() }
+        return source to renderMirror(source, uniforms, width, height, linear = false)
     }
 
     private fun colorDistance(a: Int, b: Int) = max(

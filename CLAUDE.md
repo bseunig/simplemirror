@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **`SPEC.md` ist die verbindliche Grundlage.** Meilensteine (SPEC §12) nacheinander abarbeiten, jeden vor der Umsetzung planen, bei Unklarheiten oder Widersprüchen nachfragen statt Annahmen treffen. Nach jedem Meilenstein: bauen, im Emulator testen, Lint, committen. Code sparsam kommentieren.
 
-Aktueller Stand: M4 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
+Aktueller Stand: M5 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
 
 ## Befehle
 
@@ -46,7 +46,7 @@ apkanalyzer manifest permissions app/build/outputs/apk/release/<apk>   # Berecht
 - MVVM/UDF: `EditorViewModel` und `CollageViewModel` halten je einen unveränderlichen UI-State als `StateFlow`; UI sendet Events. Zustand (Cache-URIs, Muster/Layout, alle Parameter inkl. Zell-Ausschnitte) über `SavedStateHandle` sichern – Bitmaps werden nach Prozess-Tod neu dekodiert, nicht gespeichert.
 - Navigation ohne Bibliothek (Zustand im ViewModel/`rememberSaveable`), Zurück über `BackHandler`/`PredictiveBackHandler`.
 - **Ein einziger AGSL-Shader** implementiert alle Muster und den Tunnel als inverse Abbildung; Effekt-Typ und Parameter sind Uniforms. Quelle als `BitmapShader` mit `TileMode.MIRROR`. Vorschau über `drawWithCache` + `ShaderBrush`, Uniforms setzen statt Shader neu erzeugen. Export offscreen auf der GPU (`HardwareRenderer` + `RenderNode` → `ImageReader`/`HardwareBuffer`), max. 24 MP / 8192 px Kante, bei Fehler mit kleinerer Auflösung erneut versuchen.
-- `RuntimeShader` funktioniert nur auf der GPU (Software-Canvas wirft `IllegalArgumentException`). Offscreen-Rendering, das im Emulator funktioniert: `Bitmap.createBitmap(picture, w, h, Bitmap.Config.HARDWARE)` (siehe `MirrorShaderTest`). Der Weg `HardwareRenderer` + `RenderNode` → `ImageReader` lieferte im Emulator nur leere Pixel, ohne Fehlermeldung.
+- `RuntimeShader` funktioniert nur auf der GPU (Software-Canvas wirft `IllegalArgumentException`). Offscreen-Rendering für Export und Tests: `renderMirror` in `render/ExportRenderer.kt` über `Bitmap.createBitmap(picture, w, h, Bitmap.Config.HARDWARE)`. Der Weg `HardwareRenderer` + `RenderNode` → `ImageReader` lieferte im Emulator nur leere Pixel, ohne Fehlermeldung.
 - Collage-Export dagegen per `android.graphics.Canvas` auf Software-Bitmap (längere Kante 4096 px), Fotos nacheinander nur in benötigter Auflösung dekodieren und sofort freigeben.
 - Speicher: immer `ImageDecoder` mit `setTargetSize` und `setTargetColorSpace(sRGB)`; nie Originale unskaliert laden, kein `largeHeap`. EXIF-Ausrichtung macht `ImageDecoder` – nicht doppelt drehen. Bildarbeit nie auf dem Main-Thread.
 

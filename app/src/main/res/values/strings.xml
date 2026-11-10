@@ -55,5 +55,13 @@
     <string name="action_back">Zurück</string>
     <string name="action_reset">Zurücksetzen</string>
 
+    <string name="action_save">Speichern</string>
+    <string name="saving">Wird gespeichert</string>
+    <string name="saved">Gespeichert in Bilder/SimpleMirror</string>
+    <string name="saved_reduced">Gespeichert in Bilder/SimpleMirror, verkleinert (%1$d × %2$d)</string>
+    <string name="save_failed">Speichern fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="save_failed_no_space">Speichern fehlgeschlagen: Nicht genügend Speicherplatz.</string>
+    <string name="save_failed_render">Speichern fehlgeschlagen: Das Bild konnte nicht berechnet werden.</string>
+
     <string name="error_decode">Dieses Bild kann nicht geöffnet werden.</string>
 </resources>

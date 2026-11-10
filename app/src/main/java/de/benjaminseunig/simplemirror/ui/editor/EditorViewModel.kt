@@ -3,6 +3,8 @@ package de.benjaminseunig.simplemirror.ui.editor
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.system.ErrnoException
+import android.system.OsConstants
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,7 +15,13 @@ import de.benjaminseunig.simplemirror.effect.Side
 import de.benjaminseunig.simplemirror.effect.TunnelParam
 import de.benjaminseunig.simplemirror.effect.toBundle
 import de.benjaminseunig.simplemirror.effect.toEffectSettings
+import de.benjaminseunig.simplemirror.image.EXPORT_PREFIX_MIRROR
 import de.benjaminseunig.simplemirror.image.ImageRepository
+import de.benjaminseunig.simplemirror.image.PixelSize
+import de.benjaminseunig.simplemirror.image.exportFileName
+import de.benjaminseunig.simplemirror.render.ExportRenderException
+import de.benjaminseunig.simplemirror.render.MirrorExporter
+import de.benjaminseunig.simplemirror.render.toShaderUniforms
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -25,6 +33,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.LocalDateTime
 
 data class EditorUiState(
     val isOpen: Boolean = false,
@@ -32,7 +41,11 @@ data class EditorUiState(
     val preview: Bitmap? = null,
     val thumbnail: Bitmap? = null,
     val settings: EffectSettings = EffectSettings(),
-)
+    /** Fortschritt 0..1 während des Exports, sonst null. */
+    val exportProgress: Float? = null,
+) {
+    val isExporting: Boolean get() = exportProgress != null
+}
 
 sealed interface EditorEvent {
     data class OpenImage(val uri: Uri) : EditorEvent
@@ -51,12 +64,22 @@ sealed interface EditorEvent {
     /** Ziehen auf der Vorschau: Position des Musters bzw. Tunnelzentrum, normiert 0..1. */
     data class DragTo(val x: Float, val y: Float) : EditorEvent
     data object Reset : EditorEvent
+    data object Save : EditorEvent
 }
 
-enum class EditorMessage { DecodeFailed }
+sealed interface EditorMessage {
+    data object DecodeFailed : EditorMessage
+
+    /** [reducedTo] ist gesetzt, wenn die GPU nur eine kleinere Auflösung geschafft hat. */
+    data class Saved(val reducedTo: PixelSize?) : EditorMessage
+    data class SaveFailed(val reason: SaveFailure) : EditorMessage
+}
+
+enum class SaveFailure { NO_SPACE, RENDER, OTHER }
 
 class EditorViewModel(
     private val repository: ImageRepository,
+    private val exporter: MirrorExporter,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -69,6 +92,7 @@ class EditorViewModel(
     val messages: Flow<EditorMessage> = _messages.receiveAsFlow()
 
     private var loadJob: Job? = null
+    private var exportJob: Job? = null
 
     init {
         // Nach Prozess-Tod: Quelle liegt noch im Cache, nur die Bitmap wird neu dekodiert.
@@ -82,13 +106,18 @@ class EditorViewModel(
         when (event) {
             is EditorEvent.OpenImage -> {
                 _state.update { it.copy(isLoading = true) }
-                load { repository.importSource(event.uri) }
+                load {
+                    // Ein laufender Export liest noch die alte Quelle, die der Import löscht.
+                    exportJob?.join()
+                    repository.importSource(event.uri)
+                }
             }
             EditorEvent.Close -> {
                 loadJob?.cancel()
                 savedState.remove<String>(KEY_SOURCE)
-                _state.update { EditorUiState(settings = it.settings) }
+                _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
             }
+            EditorEvent.Save -> save()
             is EditorEvent.SelectEffect -> updateSettings { it.copy(type = event.type) }
             is EditorEvent.UpdatePosition -> updateSettings { it.withPosition(event.x, event.y) }
             is EditorEvent.UpdateTemplate -> updateSettings { it.withTemplate(event.x, event.y) }
@@ -119,9 +148,45 @@ class EditorViewModel(
                 throw e
             } catch (e: Exception) {
                 savedState.remove<String>(KEY_SOURCE)
-                _state.update { EditorUiState(settings = it.settings) }
+                _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
                 _messages.send(EditorMessage.DecodeFailed)
             }
+        }
+    }
+
+    private fun save() {
+        val path = savedState.get<String>(KEY_SOURCE) ?: return
+        if (_state.value.isExporting) return
+        // Momentaufnahme: Weiterbearbeiten während des Exports verändert das gespeicherte Bild nicht.
+        val uniforms = _state.value.settings.toShaderUniforms()
+        _state.update { it.copy(exportProgress = 0f) }
+        exportJob = viewModelScope.launch {
+            val message = try {
+                val result = exporter.export(
+                    source = File(path),
+                    uniforms = uniforms,
+                    fileName = exportFileName(EXPORT_PREFIX_MIRROR, LocalDateTime.now()),
+                ) { progress -> _state.update { it.copy(exportProgress = progress) } }
+                EditorMessage.Saved(reducedTo = if (result.reduced) result.size else null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                EditorMessage.SaveFailed(e.toSaveFailure())
+            } finally {
+                _state.update { it.copy(exportProgress = null) }
+            }
+            _messages.send(message)
+        }
+    }
+
+    private fun Throwable.toSaveFailure(): SaveFailure {
+        val noSpace = generateSequence(this) { it.cause }.any {
+            (it as? ErrnoException)?.errno == OsConstants.ENOSPC || it.message?.contains("ENOSPC") == true
+        }
+        return when {
+            noSpace -> SaveFailure.NO_SPACE
+            this is ExportRenderException -> SaveFailure.RENDER
+            else -> SaveFailure.OTHER
         }
     }
 
