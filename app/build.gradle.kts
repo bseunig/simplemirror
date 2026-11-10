@@ -3,6 +3,23 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Signierdaten kommen aus ~/.gradle/gradle.properties (außerhalb des Repos), nie aus dem Projekt.
+val signingPropertyNames = listOf(
+    "SIMPLEMIRROR_STORE_FILE",
+    "SIMPLEMIRROR_STORE_PASSWORD",
+    "SIMPLEMIRROR_KEY_ALIAS",
+    "SIMPLEMIRROR_KEY_PASSWORD",
+)
+val signingProperties = signingPropertyNames.associateWith { providers.gradleProperty(it).orNull }
+val missingSigningProperties = signingProperties.filterValues { it.isNullOrBlank() }.keys.toList()
+
+val appVersionName = "1.0.0"
+
+// Ergibt SimpleMirror-1.0.0-release.apk bzw. -debug.apk.
+base {
+    archivesName = "SimpleMirror-$appVersionName"
+}
+
 android {
     namespace = "de.benjaminseunig.simplemirror"
     compileSdk {
@@ -14,9 +31,20 @@ android {
         minSdk = 33
         targetSdk = 37
         versionCode = 1
-        versionName = "1.0.0"
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (missingSigningProperties.isEmpty()) {
+                storeFile = file(signingProperties.getValue("SIMPLEMIRROR_STORE_FILE")!!)
+                storePassword = signingProperties.getValue("SIMPLEMIRROR_STORE_PASSWORD")
+                keyAlias = signingProperties.getValue("SIMPLEMIRROR_KEY_ALIAS")
+                keyPassword = signingProperties.getValue("SIMPLEMIRROR_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -24,10 +52,11 @@ android {
             applicationIdSuffix = ".debug"
         }
         release {
+            // R8 für den gesamten Code samt Bibliotheken, inklusive Entfernen ungenutzter Ressourcen.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -56,4 +85,17 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// Fehlende Signierdaten brechen nur Release-Builds ab, mit klarer Meldung statt einem AGP-Fehler.
+tasks.named { it == "preReleaseBuild" }.configureEach {
+    val missing = missingSigningProperties
+    doFirst {
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Release-Signierung nicht konfiguriert. Fehlende Properties in ~/.gradle/gradle.properties: " +
+                    missing.joinToString(),
+            )
+        }
+    }
 }

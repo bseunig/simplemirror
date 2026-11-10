@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **`SPEC.md` ist die verbindliche Grundlage.** Meilensteine (SPEC §12) nacheinander abarbeiten, jeden vor der Umsetzung planen, bei Unklarheiten oder Widersprüchen nachfragen statt Annahmen treffen. Nach jedem Meilenstein: bauen, im Emulator testen, Lint, committen. Code sparsam kommentieren.
 
-Aktueller Stand: M8 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
+Aktueller Stand: M9 abgeschlossen (Version 1.0.0). `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
 
 ## Befehle
 
@@ -22,7 +22,7 @@ Aktueller Stand: M8 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festge
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.benjaminseunig.simplemirror.SomeTest
 ./gradlew lint                          # muss fehlerfrei sein
 ./gradlew assembleRelease               # benötigt Signier-Properties (s. u.)
-apkanalyzer manifest permissions app/build/outputs/apk/release/<apk>   # Berechtigungen der Release-APK prüfen
+apkanalyzer manifest permissions app/build/outputs/apk/release/SimpleMirror-1.0.0-release.apk   # erwartet nur DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 ```
 
 ## Build-Besonderheiten
@@ -31,7 +31,8 @@ apkanalyzer manifest permissions app/build/outputs/apk/release/<apk>   # Berecht
 - Alle Abhängigkeiten und Versionen über den Version Catalog `gradle/libs.versions.toml`.
 - R8 wird über den `optimization { }`-Block im Release-Build-Typ konfiguriert; Keep-Regeln liegen in `app/src/main/keepRules/` (nicht `proguard-rules.pro`).
 - Configuration Cache ist aktiv (`gradle.properties`).
-- Release-Signierung liest `SIMPLEMIRROR_STORE_FILE`, `SIMPLEMIRROR_STORE_PASSWORD`, `SIMPLEMIRROR_KEY_ALIAS`, `SIMPLEMIRROR_KEY_PASSWORD` aus `~/.gradle/gradle.properties` – niemals Keystores oder Passwörter ins Repo. Debug-Build bekommt Suffix `.debug` an der applicationId.
+- R8: `optimization { enable = true }` ohne `packageScope`, damit auch der eigene Code optimiert wird. Versionsnummer steht einmal als `appVersionName` und bestimmt auch den APK-Namen.
+- Release-Signierung liest `SIMPLEMIRROR_STORE_FILE`, `SIMPLEMIRROR_STORE_PASSWORD`, `SIMPLEMIRROR_KEY_ALIAS`, `SIMPLEMIRROR_KEY_PASSWORD` aus `~/.gradle/gradle.properties` – niemals Keystores oder Passwörter ins Repo. Fehlen sie, bricht nur der Release-Build (`preReleaseBuild`) mit Liste der fehlenden Namen ab. Debug-Build bekommt Suffix `.debug` an der applicationId.
 
 ## Harte Vorgaben (Details in SPEC)
 
