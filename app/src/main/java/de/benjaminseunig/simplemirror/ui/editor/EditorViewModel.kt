@@ -2,9 +2,15 @@ package de.benjaminseunig.simplemirror.ui.editor
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.benjaminseunig.simplemirror.effect.EffectSettings
+import de.benjaminseunig.simplemirror.effect.EffectType
+import de.benjaminseunig.simplemirror.effect.Side
+import de.benjaminseunig.simplemirror.effect.toBundle
+import de.benjaminseunig.simplemirror.effect.toEffectSettings
 import de.benjaminseunig.simplemirror.image.ImageRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -22,11 +28,20 @@ data class EditorUiState(
     val isOpen: Boolean = false,
     val isLoading: Boolean = false,
     val preview: Bitmap? = null,
+    val settings: EffectSettings = EffectSettings(),
 )
 
 sealed interface EditorEvent {
     data class OpenImage(val uri: Uri) : EditorEvent
     data object Close : EditorEvent
+    data class SelectEffect(val type: EffectType) : EditorEvent
+
+    /** Position von Achse bzw. Zentrum, normiert 0..1; null lässt die Koordinate unverändert. */
+    data class UpdatePosition(val x: Float? = null, val y: Float? = null) : EditorEvent
+
+    /** Vorlage-Seite je Achse; null lässt die Seite unverändert. */
+    data class UpdateTemplate(val x: Side? = null, val y: Side? = null) : EditorEvent
+    data object Reset : EditorEvent
 }
 
 enum class EditorMessage { DecodeFailed }
@@ -36,7 +51,9 @@ class EditorViewModel(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(EditorUiState())
+    private val _state = MutableStateFlow(
+        EditorUiState(settings = savedState.get<Bundle>(KEY_SETTINGS)?.toEffectSettings() ?: EffectSettings()),
+    )
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
     private val _messages = Channel<EditorMessage>(Channel.BUFFERED)
@@ -47,7 +64,7 @@ class EditorViewModel(
     init {
         // Nach Prozess-Tod: Quelle liegt noch im Cache, nur die Bitmap wird neu dekodiert.
         savedState.get<String>(KEY_SOURCE)?.let { path ->
-            _state.value = EditorUiState(isOpen = true, isLoading = true)
+            _state.update { it.copy(isOpen = true, isLoading = true) }
             load { File(path) }
         }
     }
@@ -61,9 +78,19 @@ class EditorViewModel(
             EditorEvent.Close -> {
                 loadJob?.cancel()
                 savedState.remove<String>(KEY_SOURCE)
-                _state.value = EditorUiState()
+                _state.update { EditorUiState(settings = it.settings) }
             }
+            is EditorEvent.SelectEffect -> updateSettings { it.copy(type = event.type) }
+            is EditorEvent.UpdatePosition -> updateSettings { it.withPosition(event.x, event.y) }
+            is EditorEvent.UpdateTemplate -> updateSettings { it.withTemplate(event.x, event.y) }
+            EditorEvent.Reset -> updateSettings { it.resetCurrent() }
         }
+    }
+
+    private fun updateSettings(transform: (EffectSettings) -> EffectSettings) {
+        val settings = transform(_state.value.settings)
+        savedState[KEY_SETTINGS] = settings.toBundle()
+        _state.update { it.copy(settings = settings) }
     }
 
     private fun load(source: suspend () -> File) {
@@ -73,12 +100,12 @@ class EditorViewModel(
                 val file = source()
                 val bitmap = repository.decodeScaled(file, ImageRepository.PREVIEW_MAX_EDGE)
                 savedState[KEY_SOURCE] = file.path
-                _state.value = EditorUiState(isOpen = true, preview = bitmap)
+                _state.update { it.copy(isOpen = true, isLoading = false, preview = bitmap) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 savedState.remove<String>(KEY_SOURCE)
-                _state.value = EditorUiState()
+                _state.update { EditorUiState(settings = it.settings) }
                 _messages.send(EditorMessage.DecodeFailed)
             }
         }
@@ -86,5 +113,6 @@ class EditorViewModel(
 
     private companion object {
         const val KEY_SOURCE = "source_path"
+        const val KEY_SETTINGS = "effect_settings"
     }
 }

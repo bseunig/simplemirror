@@ -6,10 +6,31 @@
     <string name="start_pick_photo">Foto auswählen</string>
     <string name="start_take_photo">Foto aufnehmen</string>
 
-    <string name="editor_title">Spiegeln</string>
-    <string name="editor_preview">Vorschau des Fotos</string>
+    <string name="editor_preview">Vorschau des Ergebnisses</string>
+    <string name="editor_compare_hint">Gedrückt halten zeigt das Original, Ziehen verschiebt die Achse.</string>
+
+    <string name="effect_original">Original</string>
+    <string name="effect_mirror_h">Links ↔ Rechts</string>
+    <string name="effect_mirror_v">Oben ↔ Unten</string>
+    <string name="effect_mirror_quad">4-fach</string>
+
+    <string name="param_none">Dieses Muster hat keine Einstellungen.</string>
+    <string name="param_axis">Achse</string>
+    <string name="param_center_x">Zentrum waagerecht</string>
+    <string name="param_center_y">Zentrum senkrecht</string>
+    <string name="param_template">Vorlage</string>
+    <string name="value_percent">%1$d %%</string>
+    <string name="side_left">Links</string>
+    <string name="side_right">Rechts</string>
+    <string name="side_top">Oben</string>
+    <string name="side_bottom">Unten</string>
+    <string name="quadrant_top_left">Oben links</string>
+    <string name="quadrant_top_right">Oben rechts</string>
+    <string name="quadrant_bottom_left">Unten links</string>
+    <string name="quadrant_bottom_right">Unten rechts</string>
 
     <string name="action_back">Zurück</string>
+    <string name="action_reset">Zurücksetzen</string>
 
     <string name="error_decode">Dieses Bild kann nicht geöffnet werden.</string>
 </resources>

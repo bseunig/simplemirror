@@ -1,10 +1,12 @@
 package de.benjaminseunig.simplemirror.ui.editor
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,13 +17,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import de.benjaminseunig.simplemirror.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,11 +31,12 @@ fun EditorScreen(
     onEvent: (EditorEvent) -> Unit,
 ) {
     BackHandler { onEvent(EditorEvent.Close) }
+    val settings = state.settings
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.editor_title)) },
+                title = { Text(stringResource(settings.type.labelRes())) },
                 navigationIcon = {
                     IconButton(onClick = { onEvent(EditorEvent.Close) }) {
                         Icon(
@@ -44,28 +45,58 @@ fun EditorScreen(
                         )
                     }
                 },
+                actions = {
+                    IconButton(
+                        onClick = { onEvent(EditorEvent.Reset) },
+                        enabled = settings.resetCurrent() != settings,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_restart_alt),
+                            contentDescription = stringResource(R.string.action_reset),
+                        )
+                    }
+                },
             )
         },
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest),
-            contentAlignment = Alignment.Center,
-        ) {
-            val preview = state.preview
-            if (preview == null) {
-                CircularProgressIndicator()
-            } else {
-                val image = remember(preview) { preview.asImageBitmap() }
-                Image(
-                    bitmap = image,
-                    contentDescription = stringResource(R.string.editor_preview),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
+        Column(Modifier.fillMaxSize().padding(innerPadding)) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLowest),
+                contentAlignment = Alignment.Center,
+            ) {
+                val preview = state.preview
+                if (preview == null) {
+                    CircularProgressIndicator()
+                } else {
+                    MirrorPreview(
+                        bitmap = preview,
+                        settings = settings,
+                        contentDescription = stringResource(R.string.editor_preview),
+                        onPositionChange = { x, y -> onEvent(EditorEvent.UpdatePosition(x, y)) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
+            Text(
+                text = stringResource(R.string.editor_compare_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            EffectBar(
+                selected = settings.type,
+                onSelect = { onEvent(EditorEvent.SelectEffect(it)) },
+            )
+            EffectParameters(
+                settings = settings,
+                onEvent = onEvent,
+                modifier = Modifier
+                    .animateContentSize()
+                    .padding(16.dp),
+            )
         }
     }
 }
