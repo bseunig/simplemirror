@@ -1,10 +1,27 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Simple Mirror</string>
 
     <string name="start_subtitle">Spiegeleffekte für deine Fotos</string>
     <string name="start_section_mirror">Spiegeln</string>
     <string name="start_pick_photo">Foto auswählen</string>
     <string name="start_take_photo">Foto aufnehmen</string>
+
+    <string name="start_section_collage">Collage</string>
+    <string name="start_collage_hint">2 bis 9 Fotos in einer Raster-Vorlage anordnen</string>
+    <string name="start_create_collage">Collage erstellen</string>
+
+    <string name="collage_title">Collage</string>
+    <string name="collage_layout">Layout</string>
+    <string name="collage_hint">Zelle antippen zum Auswählen, Ziehen verschiebt den Ausschnitt, mit zwei Fingern zoomen.</string>
+    <!-- „von“ hängt nicht von der Zahl ab, daher keine Plural-Ressource. -->
+    <string name="collage_cell" tools:ignore="PluralsCandidate">Foto %1$d von %2$d</string>
+    <string name="collage_min_photos">Bitte mindestens 2 Fotos auswählen.</string>
+    <string name="collage_not_enough_photos">Die Collage kann nicht geöffnet werden: Weniger als 2 Fotos sind lesbar.</string>
+    <plurals name="collage_photos_skipped">
+        <item quantity="one">%d Foto konnte nicht geöffnet werden und wurde übersprungen.</item>
+        <item quantity="other">%d Fotos konnten nicht geöffnet werden und wurden übersprungen.</item>
+    </plurals>
+    <string name="action_choose_again">Erneut auswählen</string>
 
     <string name="editor_preview">Vorschau des Ergebnisses</string>
     <string name="editor_hint_compare">Gedrückt halten zeigt das Original.</string>
@@ -51,6 +68,33 @@
     <string name="quadrant_top_right">Oben rechts</string>
     <string name="quadrant_bottom_left">Unten links</string>
     <string name="quadrant_bottom_right">Unten rechts</string>
+
+    <!-- Collage-Layouts (Bezeichnungen für Bedienungshilfen) -->
+    <string name="layout_2_side_by_side">Zwei nebeneinander</string>
+    <string name="layout_2_stacked">Zwei übereinander</string>
+    <string name="layout_2_two_thirds">Zwei Drittel und ein Drittel nebeneinander</string>
+    <string name="layout_3_columns">Drei Spalten</string>
+    <string name="layout_3_rows">Drei Zeilen</string>
+    <string name="layout_3_big_left">Eins groß links, zwei rechts</string>
+    <string name="layout_3_big_top">Eins groß oben, zwei unten</string>
+    <string name="layout_4_grid">Zwei mal zwei</string>
+    <string name="layout_4_columns">Vier Spalten</string>
+    <string name="layout_4_big_top">Eins groß oben, drei unten</string>
+    <string name="layout_4_big_left">Eins groß links, drei rechts</string>
+    <string name="layout_5_rows_2_3">Zwei oben, drei unten</string>
+    <string name="layout_5_big_center">Eins groß in der Mitte, je zwei links und rechts</string>
+    <string name="layout_5_big_left">Eins groß links, vier rechts</string>
+    <string name="layout_6_grid_2x3">Zwei Spalten, drei Zeilen</string>
+    <string name="layout_6_grid_3x2">Drei Spalten, zwei Zeilen</string>
+    <string name="layout_6_l_shape">Eins groß, fünf in L-Form</string>
+    <string name="layout_7_rows_3_1_3">Drei oben, eins breit in der Mitte, drei unten</string>
+    <string name="layout_7_big_left">Eins groß links, sechs rechts</string>
+    <string name="layout_8_grid_4x2">Vier Spalten, zwei Zeilen</string>
+    <string name="layout_8_grid_2x4">Zwei Spalten, vier Zeilen</string>
+    <string name="layout_8_rows_3_2_3">Zeilen mit drei, zwei und drei Fotos</string>
+    <string name="layout_9_grid">Drei mal drei</string>
+    <string name="layout_9_rows_2_3_4">Zeilen mit zwei, drei und vier Fotos</string>
+    <string name="layout_9_rows_4_1_4">Zeilen mit vier, einem breiten und vier Fotos</string>
 
     <string name="action_back">Zurück</string>
     <string name="action_reset">Zurücksetzen</string>

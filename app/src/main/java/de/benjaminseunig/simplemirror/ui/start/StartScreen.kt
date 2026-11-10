@@ -39,6 +39,7 @@ fun StartScreen(
     snackbarHostState: SnackbarHostState,
     onPickPhoto: () -> Unit,
     onTakePhoto: () -> Unit,
+    onCreateCollage: () -> Unit,
 ) {
     Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { innerPadding ->
         Column(
@@ -91,6 +92,32 @@ fun StartScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(16.dp))
+
+            Card(modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.start_section_collage),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        text = stringResource(R.string.start_collage_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(
+                        onClick = onCreateCollage,
+                        enabled = !isLoading,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        ButtonIcon(R.drawable.ic_grid_view)
+                        Text(stringResource(R.string.start_create_collage))
+                    }
+                }
+            }
 
             if (isLoading) {
                 Spacer(Modifier.height(24.dp))
@@ -121,6 +148,7 @@ private fun StartScreenPreview() {
             snackbarHostState = SnackbarHostState(),
             onPickPhoto = {},
             onTakePhoto = {},
+            onCreateCollage = {},
         )
     }
 }

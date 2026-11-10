@@ -20,6 +20,7 @@ class ImageRepository(context: Context) {
     private val appContext = context.applicationContext
     private val sourceDir = File(appContext.cacheDir, "source")
     private val capturesDir = File(appContext.cacheDir, "captures")
+    private val collageDir = File(appContext.cacheDir, "collage")
 
     /** Ziel-URI für die Kamera-App (`TakePicture`). */
     fun createCaptureUri(): Uri {
@@ -38,6 +39,25 @@ class ImageRepository(context: Context) {
         sourceDir.listFiles()?.filter { it != target }?.forEach { it.delete() }
         capturesDir.listFiles()?.forEach { it.delete() }
         target
+    }
+
+    /**
+     * Kopiert die Fotos einer Collage nach `cacheDir/collage/` und löscht die vorherige Auswahl.
+     * Nicht lesbare Fotos werden übersprungen; die Reihenfolge der übrigen bleibt erhalten.
+     */
+    suspend fun importCollage(uris: List<Uri>): List<File> = withContext(Dispatchers.IO) {
+        collageDir.mkdirs()
+        val stamp = System.currentTimeMillis()
+        val imported = uris.mapIndexedNotNull { index, uri ->
+            val target = File(collageDir, "photo_${stamp}_$index")
+            runCatching {
+                val input = appContext.contentResolver.openInputStream(uri) ?: throw IOException("Quelle nicht lesbar: $uri")
+                input.use { source -> target.outputStream().use { source.copyTo(it) } }
+                target
+            }.onFailure { target.delete() }.getOrNull()
+        }
+        collageDir.listFiles()?.filter { it !in imported }?.forEach { it.delete() }
+        imported
     }
 
     /** Dekodiert [file] mit höchstens [maxEdge] px Kantenlänge in sRGB; EXIF-Ausrichtung ist angewendet. */
@@ -94,6 +114,7 @@ class ImageRepository(context: Context) {
     companion object {
         const val PREVIEW_MAX_EDGE = 2048
         const val THUMBNAIL_MAX_EDGE = 256
+        const val COLLAGE_PREVIEW_MAX_EDGE = 1024
         const val JPEG_QUALITY = 95
         val EXPORT_DIRECTORY = "${Environment.DIRECTORY_PICTURES}/SimpleMirror"
     }
