@@ -90,6 +90,7 @@ fun CollageScreen(
     state: CollageUiState,
     snackbarHostState: SnackbarHostState,
     onEvent: (CollageEvent) -> Unit,
+    onBack: () -> Unit,
     onChangePhotos: () -> Unit,
     onReplacePhoto: (Int) -> Unit,
 ) {
@@ -117,7 +118,7 @@ fun CollageScreen(
                 title = { Text(stringResource(R.string.collage_title)) },
                 windowInsets = AppBarInsets,
                 navigationIcon = {
-                    IconButton(onClick = { onEvent(CollageEvent.Close) }) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.action_back),

@@ -38,6 +38,8 @@ data class CollageUiState(
     /** Vorschau-Bitmaps (≤ 1024 px), in derselben Reihenfolge wie [CollageSettings.photos]. */
     val photos: List<Bitmap> = emptyList(),
     val settings: CollageSettings = CollageSettings(),
+    /** Stand beim Öffnen bzw. beim letzten Speichern. */
+    val baseline: CollageSettings = settings,
     val selectedCell: Int? = null,
     /** Fortschritt 0..1 während des Exports, sonst null. */
     val exportProgress: Float? = null,
@@ -45,6 +47,7 @@ data class CollageUiState(
     val layout: CollageLayout? get() = settings.layout
     val availableLayouts: List<CollageLayout> get() = LayoutCatalog.forPhotoCount(photos.size)
     val isExporting: Boolean get() = exportProgress != null
+    val hasUnsavedChanges: Boolean get() = settings != baseline
 }
 
 sealed interface CollageEvent {
@@ -98,7 +101,9 @@ class CollageViewModel(
         // Nach Prozess-Tod: Fotos liegen noch im Cache, nur die Bitmaps werden neu dekodiert.
         val settings = savedState.get<Bundle>(KEY_SETTINGS)?.toCollageSettings()?.takeIf { it.photos.isNotEmpty() }
         if (settings != null) {
-            _state.update { it.copy(isOpen = true, isLoading = true, settings = settings) }
+            val baseline = savedState.get<Bundle>(KEY_BASELINE)?.toCollageSettings()
+                ?: settings.also { savedState[KEY_BASELINE] = it.toBundle() }
+            _state.update { it.copy(isOpen = true, isLoading = true, settings = settings, baseline = baseline) }
             load(LoadMode.RESTORE) { settings.photos.map { File(it.path) } to 0 }
         } else {
             // Reste einer Sitzung, die ohne Schließen endete (z. B. App aus der Übersicht gewischt).
@@ -112,6 +117,7 @@ class CollageViewModel(
             is CollageEvent.ChangePhotos -> load(LoadMode.CHANGE) { importAll(event.uris) }
             CollageEvent.Close -> {
                 savedState.remove<Bundle>(KEY_SETTINGS)
+                savedState.remove<Bundle>(KEY_BASELINE)
                 _state.value = CollageUiState(exportProgress = _state.value.exportProgress)
                 clearCache()
             }
@@ -229,9 +235,16 @@ class CollageViewModel(
                     LoadMode.RESTORE -> if (previous.photos.map { it.path } == paths) previous else previous.withPhotos(paths)
                 }
                 savedState[KEY_SETTINGS] = settings.toBundle()
+                if (mode == LoadMode.NEW) savedState[KEY_BASELINE] = settings.toBundle()
                 repository.retainCollage(paths)
                 _state.update {
-                    CollageUiState(isOpen = true, photos = decoded.map { d -> d.second }, settings = settings, exportProgress = it.exportProgress)
+                    CollageUiState(
+                        isOpen = true,
+                        photos = decoded.map { d -> d.second },
+                        settings = settings,
+                        baseline = if (mode == LoadMode.NEW) settings else it.baseline,
+                        exportProgress = it.exportProgress,
+                    )
                 }
                 if (skipped > 0) _messages.send(CollageMessage.PhotosSkipped(skipped))
             } catch (e: CancellationException) {
@@ -249,6 +262,7 @@ class CollageViewModel(
             _state.update { it.copy(isLoading = false) }
         } else {
             savedState.remove<Bundle>(KEY_SETTINGS)
+            savedState.remove<Bundle>(KEY_BASELINE)
             repository.retainCollage(emptyList())
             _state.update { CollageUiState(exportProgress = it.exportProgress) }
         }
@@ -265,6 +279,11 @@ class CollageViewModel(
                 exporter.export(settings, exportFileName(EXPORT_PREFIX_COLLAGE, LocalDateTime.now())) { progress ->
                     _state.update { it.copy(exportProgress = progress) }
                 }
+                // Nicht mehr, wenn die Collage inzwischen geschlossen wurde.
+                if (_state.value.isOpen) {
+                    savedState[KEY_BASELINE] = settings.toBundle()
+                    _state.update { it.copy(baseline = settings) }
+                }
                 CollageMessage.Saved
             } catch (e: CancellationException) {
                 throw e
@@ -279,5 +298,6 @@ class CollageViewModel(
 
     private companion object {
         const val KEY_SETTINGS = "collage_settings"
+        const val KEY_BASELINE = "collage_baseline"
     }
 }

@@ -50,6 +50,8 @@ apkanalyzer manifest permissions app/build/outputs/apk/release/SimpleMirror-1.0.
 - `RuntimeShader` funktioniert nur auf der GPU (Software-Canvas wirft `IllegalArgumentException`). Offscreen-Rendering für Export und Tests: `renderMirror` in `render/ExportRenderer.kt` über `Bitmap.createBitmap(picture, w, h, Bitmap.Config.HARDWARE)`. Der Weg `HardwareRenderer` + `RenderNode` → `ImageReader` lieferte im Emulator nur leere Pixel, ohne Fehlermeldung.
 - Collage-Export dagegen per `android.graphics.Canvas` auf Software-Bitmap (längere Kante 4096 px), Fotos nacheinander nur in benötigter Auflösung dekodieren und sofort freigeben.
 - Foto-Kopien im Cache (`cacheDir/source`, `cacheDir/collage`) werden beim Schließen eines Editors und beim Start ohne offenen Editor gelöscht, aber erst nach einem laufenden Export. Ladevorgänge im `CollageViewModel` laufen nacheinander (`enqueue`); nur eine neue Collage bricht den laufenden ab.
+- Zurück: hebt in der Collage zuerst die Zellauswahl auf; bei ungespeicherten Änderungen fragt `SimpleMirrorApp` nach, sonst Predictive Back. Ungespeichert heißt `settings != baseline` im UI-State; `baseline` ist der Stand beim Öffnen bzw. letzten Speichern und liegt ebenfalls im `SavedStateHandle`.
+- ViewModel-Tests sind instrumentiert (`androidTest/…/ui`): `Uri` und `Bitmap` lassen sich in JVM-Tests ohne Robolectric nicht erzeugen.
 - Speicher: immer `ImageDecoder` mit `setTargetSize` und `setTargetColorSpace(sRGB)`; nie Originale unskaliert laden, kein `largeHeap`. EXIF-Ausrichtung macht `ImageDecoder` – nicht doppelt drehen. Bildarbeit nie auf dem Main-Thread.
 
 ## Projektregeln

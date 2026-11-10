@@ -3,6 +3,7 @@ package de.benjaminseunig.simplemirror.ui.collage
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.provider.MediaStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,13 +16,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 
-/** Ladevorgänge des CollageViewModel mit echten Dateien im App-Cache. */
+/** Ladevorgänge und Zustandsänderungen des CollageViewModel mit echten Dateien im App-Cache. */
 @RunWith(AndroidJUnit4::class)
 class CollageViewModelTest {
 
@@ -30,12 +32,26 @@ class CollageViewModelTest {
     private val repository = ImageRepository(context)
     private val collageDir = File(context.cacheDir, "collage")
     private val pickedDir = File(context.cacheDir, "test_picked")
+    private val exportsBefore = exportIds()
 
     @Before
     @After
     fun clearFiles() {
         collageDir.listFiles()?.forEach { it.delete() }
         pickedDir.deleteRecursively()
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        (exportIds() - exportsBefore).forEach {
+            context.contentResolver.delete(Uri.withAppendedPath(collection, it.toString()), null, null)
+        }
+    }
+
+    /** IDs der Bilder in `Bilder/SimpleMirror`, um Exporte eines Tests wieder zu löschen. */
+    private fun exportIds(): Set<Long> {
+        val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val selection = "${MediaStore.Images.Media.RELATIVE_PATH} = ?"
+        return context.contentResolver
+            .query(collection, arrayOf(MediaStore.Images.Media._ID), selection, arrayOf("Pictures/SimpleMirror/"), null)!!
+            .use { cursor -> generateSequence { if (cursor.moveToNext()) cursor.getLong(0) else null }.toSet() }
     }
 
     private fun writePhoto(file: File) {
@@ -117,5 +133,62 @@ class CollageViewModelTest {
         cachedPhotos(2)
         createViewModel(SavedStateHandle())
         awaitCachedFiles(emptySet())
+    }
+
+    @Test
+    fun changesAreUnsavedUntilTheCollageIsSaved() {
+        val viewModel = createViewModel(restoredState(cachedPhotos(2)))
+        val opened = viewModel.awaitState { !it.isLoading }
+        assertFalse(opened.hasUnsavedChanges)
+
+        val design = opened.settings.design.copy(cornerRadius = 0.1f)
+        instrumentation.runOnMainSync { viewModel.onEvent(CollageEvent.UpdateDesign(design)) }
+        assertTrue(viewModel.state.value.hasUnsavedChanges)
+
+        instrumentation.runOnMainSync { viewModel.onEvent(CollageEvent.Save) }
+        viewModel.awaitState { !it.isExporting && !it.hasUnsavedChanges }
+        assertEquals(1, (exportIds() - exportsBefore).size)
+    }
+
+    @Test
+    fun undoneChangeIsNotUnsaved() {
+        val viewModel = createViewModel(restoredState(cachedPhotos(2)))
+        val original = viewModel.awaitState { !it.isLoading }.settings.design
+        instrumentation.runOnMainSync {
+            viewModel.onEvent(CollageEvent.UpdateDesign(original.copy(cornerRadius = 0.1f)))
+            viewModel.onEvent(CollageEvent.UpdateDesign(original))
+        }
+        assertFalse(viewModel.state.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun unsavedChangesSurviveProcessDeath() {
+        val savedState = restoredState(cachedPhotos(2))
+        val first = createViewModel(savedState)
+        val design = first.awaitState { !it.isLoading }.settings.design.copy(cornerRadius = 0.1f)
+        instrumentation.runOnMainSync { first.onEvent(CollageEvent.UpdateDesign(design)) }
+
+        // Derselbe gesicherte Zustand, aber ein neues ViewModel – wie nach einem Prozess-Neustart.
+        val second = createViewModel(savedState)
+        val restored = second.awaitState { !it.isLoading }
+        assertEquals(design, restored.settings.design)
+        assertTrue(restored.hasUnsavedChanges)
+    }
+
+    @Test
+    fun newCollageStartsWithoutUnsavedChangesAndClosingResetsThem() {
+        val viewModel = createViewModel(SavedStateHandle())
+        val picked = pickedPhotos(2)
+        instrumentation.runOnMainSync { viewModel.onEvent(CollageEvent.OpenPhotos(picked)) }
+        val opened = viewModel.awaitState { it.isOpen && !it.isLoading }
+        assertFalse(opened.hasUnsavedChanges)
+
+        instrumentation.runOnMainSync {
+            viewModel.onEvent(CollageEvent.SwapCells(0, 1))
+            assertTrue(viewModel.state.value.hasUnsavedChanges)
+            viewModel.onEvent(CollageEvent.Close)
+        }
+        assertFalse(viewModel.state.value.hasUnsavedChanges)
+        assertFalse(viewModel.state.value.isOpen)
     }
 }

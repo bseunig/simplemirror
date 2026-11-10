@@ -40,10 +40,13 @@ data class EditorUiState(
     val preview: Bitmap? = null,
     val thumbnail: Bitmap? = null,
     val settings: EffectSettings = EffectSettings(),
+    /** Stand beim Öffnen bzw. beim letzten Speichern. */
+    val baseline: EffectSettings = settings,
     /** Fortschritt 0..1 während des Exports, sonst null. */
     val exportProgress: Float? = null,
 ) {
     val isExporting: Boolean get() = exportProgress != null
+    val hasUnsavedChanges: Boolean get() = settings != baseline
 }
 
 sealed interface EditorEvent {
@@ -96,7 +99,9 @@ class EditorViewModel(
         // Nach Prozess-Tod: Quelle liegt noch im Cache, nur die Bitmap wird neu dekodiert.
         val path = savedState.get<String>(KEY_SOURCE)
         if (path != null) {
-            _state.update { it.copy(isOpen = true, isLoading = true) }
+            val baseline = savedState.get<Bundle>(KEY_BASELINE)?.toEffectSettings()
+                ?: _state.value.settings.also { savedState[KEY_BASELINE] = it.toBundle() }
+            _state.update { it.copy(isOpen = true, isLoading = true, baseline = baseline) }
             load { File(path) }
         } else {
             // Reste einer Sitzung, die ohne Schließen endete (z. B. App aus der Übersicht gewischt).
@@ -107,6 +112,7 @@ class EditorViewModel(
     fun onEvent(event: EditorEvent) {
         when (event) {
             is EditorEvent.OpenImage -> {
+                setBaseline(_state.value.settings)
                 _state.update { it.copy(isLoading = true) }
                 load {
                     // Ein laufender Export liest noch die alte Quelle, die der Import löscht.
@@ -116,6 +122,7 @@ class EditorViewModel(
             }
             EditorEvent.Close -> {
                 savedState.remove<String>(KEY_SOURCE)
+                savedState.remove<Bundle>(KEY_BASELINE)
                 _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
                 clearCache()
             }
@@ -137,6 +144,11 @@ class EditorViewModel(
         _state.update { it.copy(settings = settings) }
     }
 
+    private fun setBaseline(settings: EffectSettings) {
+        savedState[KEY_BASELINE] = settings.toBundle()
+        _state.update { it.copy(baseline = settings) }
+    }
+
     private fun load(source: suspend () -> File) {
         val running = loadJob
         running?.cancel()
@@ -153,6 +165,7 @@ class EditorViewModel(
                 throw e
             } catch (e: Exception) {
                 savedState.remove<String>(KEY_SOURCE)
+                savedState.remove<Bundle>(KEY_BASELINE)
                 _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
                 _messages.send(EditorMessage.DecodeFailed)
             }
@@ -174,7 +187,8 @@ class EditorViewModel(
         val path = savedState.get<String>(KEY_SOURCE) ?: return
         if (_state.value.isExporting) return
         // Momentaufnahme: Weiterbearbeiten während des Exports verändert das gespeicherte Bild nicht.
-        val uniforms = _state.value.settings.toShaderUniforms()
+        val settings = _state.value.settings
+        val uniforms = settings.toShaderUniforms()
         _state.update { it.copy(exportProgress = 0f) }
         exportJob = viewModelScope.launch {
             val message = try {
@@ -183,6 +197,8 @@ class EditorViewModel(
                     uniforms = uniforms,
                     fileName = exportFileName(EXPORT_PREFIX_MIRROR, LocalDateTime.now()),
                 ) { progress -> _state.update { it.copy(exportProgress = progress) } }
+                // Nicht mehr, wenn der Editor inzwischen geschlossen wurde.
+                if (_state.value.isOpen) setBaseline(settings)
                 EditorMessage.Saved(reducedTo = if (result.reduced) result.size else null)
             } catch (e: CancellationException) {
                 throw e
@@ -198,5 +214,6 @@ class EditorViewModel(
     private companion object {
         const val KEY_SOURCE = "source_path"
         const val KEY_SETTINGS = "effect_settings"
+        const val KEY_BASELINE = "effect_baseline"
     }
 }

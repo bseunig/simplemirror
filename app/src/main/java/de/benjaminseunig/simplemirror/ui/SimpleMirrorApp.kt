@@ -3,6 +3,7 @@ package de.benjaminseunig.simplemirror.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -16,9 +17,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -144,20 +149,47 @@ fun SimpleMirrorApp() {
     val transitionState = remember { SeekableTransitionState(screen) }
     LaunchedEffect(screen) { transitionState.animateTo(screen) }
 
+    val close = {
+        when (screen) {
+            Screen.EDITOR -> editorViewModel.onEvent(EditorEvent.Close)
+            Screen.COLLAGE -> collageViewModel.onEvent(CollageEvent.Close)
+            Screen.START -> Unit
+        }
+    }
+    val hasUnsavedChanges = when (screen) {
+        Screen.EDITOR -> editorState.hasUnsavedChanges
+        Screen.COLLAGE -> collageState.hasUnsavedChanges
+        Screen.START -> false
+    }
+    var confirmClose by rememberSaveable { mutableStateOf(false) }
+    val requestClose = { if (hasUnsavedChanges) confirmClose = true else close() }
+    LaunchedEffect(screen) { if (screen == Screen.START) confirmClose = false }
+    if (confirmClose && screen != Screen.START) {
+        CloseUnsavedDialog(
+            onConfirm = {
+                confirmClose = false
+                close()
+            },
+            onDismiss = { confirmClose = false },
+        )
+    }
+
     // Predictive Back: Während der Geste schrumpft der Editor und der Start-Screen erscheint dahinter;
     // erst beim Loslassen wird der Editor geschlossen, beim Abbrechen springt er zurück.
     PredictiveBackHandler(enabled = screen != Screen.START) { progress ->
         try {
             progress.collect { transitionState.seekTo(it.progress, Screen.START) }
-            when (screen) {
-                Screen.EDITOR -> editorViewModel.onEvent(EditorEvent.Close)
-                Screen.COLLAGE -> collageViewModel.onEvent(CollageEvent.Close)
-                Screen.START -> Unit
-            }
+            close()
         } catch (e: CancellationException) {
             scope.launch { transitionState.animateTo(transitionState.currentState) }
             throw e
         }
+    }
+    // Der zuletzt aufgeführte aktive Handler gewinnt: erst die Zelle abwählen, dann nachfragen,
+    // und nur ohne ungespeicherte Änderungen mit Vorschau schließen.
+    BackHandler(enabled = hasUnsavedChanges) { confirmClose = true }
+    BackHandler(enabled = screen == Screen.COLLAGE && collageState.selectedCell != null) {
+        collageViewModel.onEvent(CollageEvent.SelectCell(null))
     }
 
     // Beim Schließen zeigt der ausgeblendete Editor bis zum Ende der Animation seinen letzten Zustand.
@@ -193,13 +225,19 @@ fun SimpleMirrorApp() {
         val enter = fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f)
         val exit = fadeOut(motion.defaultEffectsSpec()) + scaleOut(motion.defaultSpatialSpec(), targetScale = 0.9f)
         transition.AnimatedVisibility(visible = { it == Screen.EDITOR }, enter = enter, exit = exit) {
-            EditorScreen(state = shownEditor, snackbarHostState = snackbarHostState, onEvent = editorViewModel::onEvent)
+            EditorScreen(
+                state = shownEditor,
+                snackbarHostState = snackbarHostState,
+                onEvent = editorViewModel::onEvent,
+                onBack = requestClose,
+            )
         }
         transition.AnimatedVisibility(visible = { it == Screen.COLLAGE }, enter = enter, exit = exit) {
             CollageScreen(
                 state = shownCollage,
                 snackbarHostState = snackbarHostState,
                 onEvent = collageViewModel::onEvent,
+                onBack = requestClose,
                 onChangePhotos = {
                     pickCollage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
@@ -213,6 +251,17 @@ fun SimpleMirrorApp() {
 }
 
 private enum class Screen { START, EDITOR, COLLAGE }
+
+@Composable
+private fun CloseUnsavedDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.close_unsaved_title)) },
+        text = { Text(stringResource(R.string.close_unsaved_text)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
 
 /** Merkt sich den letzten Wert, für den [update] mit `isOpen = true` aufgerufen wurde. */
 private class LastOpen<T>(private var value: T) {

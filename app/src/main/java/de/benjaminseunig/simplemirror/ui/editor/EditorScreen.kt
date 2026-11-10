@@ -49,6 +49,7 @@ fun EditorScreen(
     state: EditorUiState,
     snackbarHostState: SnackbarHostState,
     onEvent: (EditorEvent) -> Unit,
+    onBack: () -> Unit,
 ) {
     val settings = state.settings
 
@@ -60,7 +61,7 @@ fun EditorScreen(
                 title = { Text(stringResource(settings.type.labelRes())) },
                 windowInsets = AppBarInsets,
                 navigationIcon = {
-                    IconButton(onClick = { onEvent(EditorEvent.Close) }) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
                             contentDescription = stringResource(R.string.action_back),

@@ -134,6 +134,9 @@
 
     <string name="action_back">Zurück</string>
     <string name="action_reset">Zurücksetzen</string>
+    <string name="close_unsaved_title">Ohne Speichern schließen?</string>
+    <string name="close_unsaved_text">Die Änderungen sind noch nicht gespeichert.</string>
+    <string name="action_close">Schließen</string>
 
     <string name="action_save">Speichern</string>
     <string name="saving">Wird gespeichert</string>
