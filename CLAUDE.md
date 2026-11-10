@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **`SPEC.md` ist die verbindliche Grundlage.** Meilensteine (SPEC §12) nacheinander abarbeiten, jeden vor der Umsetzung planen, bei Unklarheiten oder Widersprüchen nachfragen statt Annahmen treffen. Nach jedem Meilenstein: bauen, im Emulator testen, Lint, committen. Code sparsam kommentieren.
 
-Aktueller Stand: M2 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
+Aktueller Stand: M3 abgeschlossen. `material3` ist bewusst auf 1.5.0-rc01 festgelegt (die BOM liefert nur 1.4.0); auf 1.5.0 stabil umstellen, sobald verfügbar.
 
 ## Befehle
 

@@ -7,19 +7,38 @@
     <string name="start_take_photo">Foto aufnehmen</string>
 
     <string name="editor_preview">Vorschau des Ergebnisses</string>
-    <string name="editor_compare_hint">Gedrückt halten zeigt das Original, Ziehen verschiebt die Achse.</string>
+    <string name="editor_hint_compare">Gedrückt halten zeigt das Original.</string>
+    <string name="editor_hint_drag">Gedrückt halten zeigt das Original, Ziehen verschiebt Achse bzw. Zentrum.</string>
 
     <string name="effect_original">Original</string>
     <string name="effect_mirror_h">Links ↔ Rechts</string>
     <string name="effect_mirror_v">Oben ↔ Unten</string>
     <string name="effect_mirror_quad">4-fach</string>
+    <string name="effect_stripes_h">Nebeneinander</string>
+    <string name="effect_stripes_v">Übereinander</string>
+    <string name="effect_grid">Raster</string>
+    <string name="effect_kaleidoscope">Kaleidoskop</string>
+    <string name="effect_rotation">Rotation</string>
 
     <string name="param_none">Dieses Muster hat keine Einstellungen.</string>
     <string name="param_axis">Achse</string>
     <string name="param_center_x">Zentrum waagerecht</string>
     <string name="param_center_y">Zentrum senkrecht</string>
     <string name="param_template">Vorlage</string>
+    <string name="param_count">Anzahl</string>
+    <string name="param_tiles">Kacheln</string>
+    <string name="param_offset">Ausschnitt</string>
+    <string name="param_offset_x">Ausschnitt waagerecht</string>
+    <string name="param_offset_y">Ausschnitt senkrecht</string>
+    <string name="param_segments">Segmente</string>
+    <string name="param_rotation">Drehung</string>
+    <string name="param_zoom">Zoom</string>
+    <string name="param_source_x">Quellzentrum waagerecht</string>
+    <string name="param_source_y">Quellzentrum senkrecht</string>
     <string name="value_percent">%1$d %%</string>
+    <string name="value_grid">%1$d × %1$d</string>
+    <string name="value_degrees">%1$d°</string>
+    <string name="value_zoom">%1$.1f×</string>
     <string name="side_left">Links</string>
     <string name="side_right">Rechts</string>
     <string name="side_top">Oben</string>

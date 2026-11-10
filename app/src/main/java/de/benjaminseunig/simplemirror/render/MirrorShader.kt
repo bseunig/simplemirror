@@ -15,25 +15,62 @@ object MirrorShader {
     const val MODE_MIRROR_H = 1
     const val MODE_MIRROR_V = 2
     const val MODE_MIRROR_QUAD = 3
+    const val MODE_STRIPES_H = 4
+    const val MODE_STRIPES_V = 5
+    const val MODE_GRID = 6
+    const val MODE_KALEIDOSCOPE = 7
+    const val MODE_ROTATION = 8
 
     const val UNIFORM_IMAGE = "image"
 
     const val SOURCE = """
-        uniform shader image;   // Quellbild, als BitmapShader mit TileMode.MIRROR
+        uniform shader image;       // Quellbild, als BitmapShader mit TileMode.MIRROR
         uniform float2 imageSize;   // Größe des Quellbilds in px
         uniform float2 outputSize;  // Größe der Zeichenfläche in px
         uniform int mode;
-        uniform float2 axis;        // Achsposition bzw. Zentrum, normiert 0..1
+        uniform float2 axis;        // Achsposition bzw. Zentrum der Ausgabe, normiert 0..1
         uniform float2 side;        // Vorlage je Achse: -1 = links/oben, +1 = rechts/unten
+        uniform int count;          // Streifen, Kacheln bzw. Segmente
+        uniform float2 offset;      // Ausschnitt-Position bei Streifen und Raster, 0..1
+        uniform float2 sourceCenter; // Quellzentrum bei Kaleidoskop und Rotation, normiert
+        uniform float rotation;     // Drehung in Bogenmaß
+        uniform float zoom;
+
+        const float PI = 3.14159265;
 
         // Faltet t an der Achse a: Die Vorlage-Seite bleibt, die andere wird ihr Spiegelbild.
         float fold(float t, float a, float s) {
             return a + s * abs(t - a);
         }
 
+        // n Streifen auf [0,1], jeder zweite gespiegelt; alle zeigen denselben Bildstreifen der Breite 1/n.
+        float stripe(float t, float n, float o) {
+            float i = floor(t * n);
+            float local = fract(t * n);
+            if (mod(i, 2.0) == 1.0) {
+                local = 1.0 - local;
+            }
+            return o * (1.0 - 1.0 / n) + local / n;
+        }
+
+        // Polarwinkel in ein Segment der Breite 2π/n falten; mit Spiegelung wird die zweite Hälfte umgeklappt.
+        float2 radial(float2 p, float n, bool mirror) {
+            // Seitenverhältnis-Korrektur: Einheiten so, dass Kreise rund bleiben.
+            float2 k = outputSize / min(outputSize.x, outputSize.y);
+            float2 d = (p - axis) * k;
+            float r = length(d);
+            float segment = 2.0 * PI / n;
+            float a = mod(atan(d.y, d.x) - rotation, segment);
+            if (mirror && a > 0.5 * segment) {
+                a = segment - a;
+            }
+            return sourceCenter + r * zoom * float2(cos(a), sin(a)) / k;
+        }
+
         half4 main(float2 fragCoord) {
             float2 p = fragCoord / outputSize;
             float2 q = p;
+            float n = float(count);
 
             if (mode == 1) {
                 q.x = fold(p.x, axis.x, side.x);
@@ -41,6 +78,16 @@ object MirrorShader {
                 q.y = fold(p.y, axis.y, side.y);
             } else if (mode == 3) {
                 q = float2(fold(p.x, axis.x, side.x), fold(p.y, axis.y, side.y));
+            } else if (mode == 4) {
+                q.x = stripe(p.x, n, offset.x);
+            } else if (mode == 5) {
+                q.y = stripe(p.y, n, offset.y);
+            } else if (mode == 6) {
+                q = float2(stripe(p.x, n, offset.x), stripe(p.y, n, offset.y));
+            } else if (mode == 7) {
+                q = radial(p, n, true);
+            } else if (mode == 8) {
+                q = radial(p, n, false);
             }
 
             return image.eval(q * imageSize);
@@ -71,4 +118,9 @@ fun RuntimeShader.setUniforms(
     setIntUniform("mode", uniforms.mode)
     setFloatUniform("axis", uniforms.axisX, uniforms.axisY)
     setFloatUniform("side", uniforms.sideX, uniforms.sideY)
+    setIntUniform("count", uniforms.count)
+    setFloatUniform("offset", uniforms.offsetX, uniforms.offsetY)
+    setFloatUniform("sourceCenter", uniforms.sourceX, uniforms.sourceY)
+    setFloatUniform("rotation", uniforms.rotationRadians)
+    setFloatUniform("zoom", uniforms.zoom)
 }

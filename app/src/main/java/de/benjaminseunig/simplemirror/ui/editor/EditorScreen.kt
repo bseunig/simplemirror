@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,13 +84,14 @@ fun EditorScreen(
                 }
             }
             Text(
-                text = stringResource(R.string.editor_compare_hint),
+                text = stringResource(if (settings.hasPosition) R.string.editor_hint_drag else R.string.editor_hint_compare),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             EffectBar(
-                selected = settings.type,
+                thumbnail = state.thumbnail,
+                settings = settings,
                 onSelect = { onEvent(EditorEvent.SelectEffect(it)) },
             )
             EffectParameters(
@@ -95,6 +99,8 @@ fun EditorScreen(
                 onEvent = onEvent,
                 modifier = Modifier
                     .animateContentSize()
+                    .heightIn(max = 280.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(16.dp),
             )
         }

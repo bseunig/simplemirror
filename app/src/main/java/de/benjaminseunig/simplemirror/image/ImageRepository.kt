@@ -48,5 +48,6 @@ class ImageRepository(context: Context) {
 
     companion object {
         const val PREVIEW_MAX_EDGE = 2048
+        const val THUMBNAIL_MAX_EDGE = 256
     }
 }

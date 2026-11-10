@@ -6,33 +6,81 @@ import android.os.Bundle
 
 fun EffectSettings.toBundle(): Bundle = Bundle().apply {
     putString("type", type.name)
-    putFloat("h.position", mirrorH.position)
-    putString("h.template", mirrorH.template.name)
-    putFloat("v.position", mirrorV.position)
-    putString("v.template", mirrorV.template.name)
-    putFloat("quad.centerX", quad.centerX)
-    putFloat("quad.centerY", quad.centerY)
-    putString("quad.templateX", quad.templateX.name)
-    putString("quad.templateY", quad.templateY.name)
+    putBundle("mirrorH", mirrorH.toBundle())
+    putBundle("mirrorV", mirrorV.toBundle())
+    putBundle("quad", quad.toBundle())
+    putBundle("stripesH", stripesH.toBundle())
+    putBundle("stripesV", stripesV.toBundle())
+    putBundle("grid", grid.toBundle())
+    putBundle("kaleidoscope", kaleidoscope.toBundle())
+    putBundle("rotation", rotation.toBundle())
 }
 
 fun Bundle.toEffectSettings(): EffectSettings {
     val defaults = EffectSettings()
-    fun side(key: String, default: Side) = getString(key)?.let { Side.valueOf(it) } ?: default
     return EffectSettings(
         type = getString("type")?.let { EffectType.valueOf(it) } ?: defaults.type,
-        mirrorH = AxisParams(
-            template = side("h.template", defaults.mirrorH.template),
-        ).withPosition(getFloat("h.position", defaults.mirrorH.position)),
-        mirrorV = AxisParams(
-            template = side("v.template", defaults.mirrorV.template),
-        ).withPosition(getFloat("v.position", defaults.mirrorV.position)),
-        quad = QuadParams(
-            templateX = side("quad.templateX", defaults.quad.templateX),
-            templateY = side("quad.templateY", defaults.quad.templateY),
-        ).withCenter(
-            x = getFloat("quad.centerX", defaults.quad.centerX),
-            y = getFloat("quad.centerY", defaults.quad.centerY),
-        ),
+        mirrorH = getBundle("mirrorH")?.toAxisParams() ?: defaults.mirrorH,
+        mirrorV = getBundle("mirrorV")?.toAxisParams() ?: defaults.mirrorV,
+        quad = getBundle("quad")?.toQuadParams() ?: defaults.quad,
+        stripesH = getBundle("stripesH")?.toStripesParams() ?: defaults.stripesH,
+        stripesV = getBundle("stripesV")?.toStripesParams() ?: defaults.stripesV,
+        grid = getBundle("grid")?.toGridParams() ?: defaults.grid,
+        kaleidoscope = getBundle("kaleidoscope")?.toRadialParams() ?: defaults.kaleidoscope,
+        rotation = getBundle("rotation")?.toRadialParams() ?: defaults.rotation,
     )
 }
+
+private fun Bundle.side(key: String) = getString(key)?.let { Side.valueOf(it) } ?: Side.START
+
+private fun AxisParams.toBundle() = Bundle().apply {
+    putFloat("position", position)
+    putString("template", template.name)
+}
+
+private fun Bundle.toAxisParams() = AxisParams(template = side("template")).withPosition(getFloat("position", POSITION_DEFAULT))
+
+private fun QuadParams.toBundle() = Bundle().apply {
+    putFloat("centerX", centerX)
+    putFloat("centerY", centerY)
+    putString("templateX", templateX.name)
+    putString("templateY", templateY.name)
+}
+
+private fun Bundle.toQuadParams() = QuadParams(templateX = side("templateX"), templateY = side("templateY"))
+    .withCenter(getFloat("centerX", POSITION_DEFAULT), getFloat("centerY", POSITION_DEFAULT))
+
+private fun StripesParams.toBundle() = Bundle().apply {
+    putInt("count", count)
+    putFloat("offset", offset)
+}
+
+private fun Bundle.toStripesParams() = StripesParams(getInt("count"), getFloat("offset")).normalized()
+
+private fun GridParams.toBundle() = Bundle().apply {
+    putInt("count", count)
+    putFloat("offsetX", offsetX)
+    putFloat("offsetY", offsetY)
+}
+
+private fun Bundle.toGridParams() = GridParams(getInt("count"), getFloat("offsetX"), getFloat("offsetY")).normalized()
+
+private fun RadialParams.toBundle() = Bundle().apply {
+    putInt("segments", segments)
+    putFloat("rotation", rotation)
+    putFloat("centerX", centerX)
+    putFloat("centerY", centerY)
+    putFloat("sourceX", sourceX)
+    putFloat("sourceY", sourceY)
+    putFloat("zoom", zoom)
+}
+
+private fun Bundle.toRadialParams() = RadialParams(
+    segments = getInt("segments"),
+    rotation = getFloat("rotation"),
+    centerX = getFloat("centerX"),
+    centerY = getFloat("centerY"),
+    sourceX = getFloat("sourceX"),
+    sourceY = getFloat("sourceY"),
+    zoom = getFloat("zoom"),
+).normalized()

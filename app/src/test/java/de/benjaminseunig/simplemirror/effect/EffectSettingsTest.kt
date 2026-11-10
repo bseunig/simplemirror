@@ -79,10 +79,85 @@ class EffectSettingsTest {
     }
 
     @Test
-    fun onlyOriginalHasNoPosition() {
-        assertFalse(EffectSettings(type = EffectType.ORIGINAL).hasPosition)
-        EffectType.entries.filter { it != EffectType.ORIGINAL }.forEach {
-            assertTrue(it.name, EffectSettings(type = it).hasPosition)
+    fun onlyAxisAndCenterEffectsAreDraggable() {
+        val draggable = EffectType.entries.filter { EffectSettings(type = it).hasPosition }
+        assertEquals(
+            listOf(
+                EffectType.MIRROR_H, EffectType.MIRROR_V, EffectType.MIRROR_QUAD,
+                EffectType.KALEIDOSCOPE, EffectType.ROTATION,
+            ),
+            draggable,
+        )
+    }
+
+    @Test
+    fun newEffectDefaultsMatchSpec() {
+        val settings = EffectSettings()
+        assertEquals(StripesParams(count = 3, offset = 0.5f), settings.stripesH)
+        assertEquals(StripesParams(count = 3, offset = 0.5f), settings.stripesV)
+        assertEquals(2, settings.grid.count)
+        with(settings.kaleidoscope) {
+            assertEquals(6, segments)
+            assertEquals(0f, rotation)
+            assertEquals(1f, zoom)
+            assertEquals(0.5f, centerX)
+            assertEquals(0.5f, sourceY)
+        }
+        assertEquals(settings.kaleidoscope, settings.rotation)
+    }
+
+    @Test
+    fun countsAreClampedToSpecRanges() {
+        assertEquals(2, StripesParams().with(Param.COUNT, 1f).count)
+        assertEquals(6, StripesParams().with(Param.COUNT, 9f).count)
+        assertEquals(4, GridParams().with(Param.COUNT, 5f).count)
+        assertEquals(3, RadialParams().with(Param.COUNT, 2f).segments)
+        assertEquals(16, RadialParams().with(Param.COUNT, 30f).segments)
+        assertEquals(12, RadialParams().with(Param.COUNT, 11.6f).segments)
+    }
+
+    @Test
+    fun radialValuesAreClamped() {
+        val radial = RadialParams()
+            .with(Param.ZOOM, 5f)
+            .with(Param.ROTATION, -10f)
+            .with(Param.SOURCE_X, 1.5f)
+            .withCenter(x = -1f, y = 0.25f)
+        assertEquals(2f, radial.zoom)
+        assertEquals(0f, radial.rotation)
+        assertEquals(1f, radial.sourceX)
+        assertEquals(0f, radial.centerX)
+        assertEquals(0.25f, radial.centerY)
+        assertEquals(0.5f, RadialParams().with(Param.ZOOM, 0.1f).zoom)
+    }
+
+    @Test
+    fun paramsGoToTheSelectedEffectOnly() {
+        val settings = EffectSettings(type = EffectType.STRIPES_V).withParam(Param.COUNT, 5f)
+        assertEquals(5, settings.stripesV.count)
+        assertEquals(3, settings.stripesH.count)
+        val kaleidoscope = EffectSettings(type = EffectType.KALEIDOSCOPE).withParam(Param.COUNT, 12f)
+        assertEquals(12, kaleidoscope.kaleidoscope.segments)
+        assertEquals(6, kaleidoscope.rotation.segments)
+    }
+
+    @Test
+    fun irrelevantParamsAreIgnored() {
+        assertEquals(StripesParams(), StripesParams().with(Param.ZOOM, 2f))
+        assertEquals(GridParams(), GridParams().with(Param.OFFSET, 0.1f))
+        val mirror = EffectSettings(type = EffectType.MIRROR_H)
+        assertEquals(mirror, mirror.withParam(Param.COUNT, 4f))
+    }
+
+    @Test
+    fun resetWorksForEveryEffect() {
+        EffectType.entries.forEach { type ->
+            val edited = EffectSettings(type = type)
+                .withPosition(0.2f, 0.3f)
+                .withParam(Param.COUNT, 4f)
+                .withParam(Param.ZOOM, 1.5f)
+                .withTemplate(Side.END, Side.END)
+            assertEquals(type.name, EffectSettings(type = type), edited.resetCurrent())
         }
     }
 }

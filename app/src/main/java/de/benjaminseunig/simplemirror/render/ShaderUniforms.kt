@@ -2,7 +2,9 @@ package de.benjaminseunig.simplemirror.render
 
 import de.benjaminseunig.simplemirror.effect.EffectSettings
 import de.benjaminseunig.simplemirror.effect.EffectType
+import de.benjaminseunig.simplemirror.effect.RadialParams
 import de.benjaminseunig.simplemirror.effect.Side
+import kotlin.math.PI
 
 /** Werte für die Uniforms von [MirrorShader]; reine Daten, damit die Zuordnung testbar ist. */
 data class ShaderUniforms(
@@ -11,9 +13,27 @@ data class ShaderUniforms(
     val axisY: Float = 0.5f,
     val sideX: Float = -1f,
     val sideY: Float = -1f,
+    val count: Int = 1,
+    val offsetX: Float = 0.5f,
+    val offsetY: Float = 0.5f,
+    val sourceX: Float = 0.5f,
+    val sourceY: Float = 0.5f,
+    val rotationRadians: Float = 0f,
+    val zoom: Float = 1f,
 )
 
 private fun Side.sign() = if (this == Side.START) -1f else 1f
+
+private fun RadialParams.toUniforms(mode: Int) = ShaderUniforms(
+    mode = mode,
+    axisX = centerX,
+    axisY = centerY,
+    count = segments,
+    sourceX = sourceX,
+    sourceY = sourceY,
+    rotationRadians = (rotation * PI / 180.0).toFloat(),
+    zoom = zoom,
+)
 
 fun EffectSettings.toShaderUniforms(): ShaderUniforms = when (type) {
     EffectType.ORIGINAL -> ShaderUniforms(MirrorShader.MODE_ORIGINAL)
@@ -34,4 +54,22 @@ fun EffectSettings.toShaderUniforms(): ShaderUniforms = when (type) {
         sideX = quad.templateX.sign(),
         sideY = quad.templateY.sign(),
     )
+    EffectType.STRIPES_H -> ShaderUniforms(
+        mode = MirrorShader.MODE_STRIPES_H,
+        count = stripesH.count,
+        offsetX = stripesH.offset,
+    )
+    EffectType.STRIPES_V -> ShaderUniforms(
+        mode = MirrorShader.MODE_STRIPES_V,
+        count = stripesV.count,
+        offsetY = stripesV.offset,
+    )
+    EffectType.GRID -> ShaderUniforms(
+        mode = MirrorShader.MODE_GRID,
+        count = grid.count,
+        offsetX = grid.offsetX,
+        offsetY = grid.offsetY,
+    )
+    EffectType.KALEIDOSCOPE -> kaleidoscope.toUniforms(MirrorShader.MODE_KALEIDOSCOPE)
+    EffectType.ROTATION -> rotation.toUniforms(MirrorShader.MODE_ROTATION)
 }

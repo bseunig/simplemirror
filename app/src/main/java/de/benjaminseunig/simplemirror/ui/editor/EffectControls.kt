@@ -1,13 +1,19 @@
 package de.benjaminseunig.simplemirror.ui.editor
 
+import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -15,16 +21,27 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.benjaminseunig.simplemirror.R
 import de.benjaminseunig.simplemirror.effect.EffectSettings
 import de.benjaminseunig.simplemirror.effect.EffectType
+import de.benjaminseunig.simplemirror.effect.GridParams
 import de.benjaminseunig.simplemirror.effect.POSITION_MAX
 import de.benjaminseunig.simplemirror.effect.POSITION_MIN
+import de.benjaminseunig.simplemirror.effect.Param
+import de.benjaminseunig.simplemirror.effect.RadialParams
 import de.benjaminseunig.simplemirror.effect.Side
+import de.benjaminseunig.simplemirror.effect.StripesParams
+import de.benjaminseunig.simplemirror.render.createMirrorShader
+import de.benjaminseunig.simplemirror.render.mirrorTiledShader
+import de.benjaminseunig.simplemirror.render.toShaderUniforms
 import de.benjaminseunig.simplemirror.ui.components.ConnectedChoice
 import kotlin.math.roundToInt
 
@@ -34,12 +51,18 @@ fun EffectType.labelRes(): Int = when (this) {
     EffectType.MIRROR_H -> R.string.effect_mirror_h
     EffectType.MIRROR_V -> R.string.effect_mirror_v
     EffectType.MIRROR_QUAD -> R.string.effect_mirror_quad
+    EffectType.STRIPES_H -> R.string.effect_stripes_h
+    EffectType.STRIPES_V -> R.string.effect_stripes_v
+    EffectType.GRID -> R.string.effect_grid
+    EffectType.KALEIDOSCOPE -> R.string.effect_kaleidoscope
+    EffectType.ROTATION -> R.string.effect_rotation
 }
 
-/** Musterleiste; Live-Thumbnails folgen in M3. */
+/** Musterleiste mit Live-Thumbnails: das aktuelle Foto in klein mit dem jeweiligen Muster. */
 @Composable
 fun EffectBar(
-    selected: EffectType,
+    thumbnail: Bitmap?,
+    settings: EffectSettings,
     onSelect: (EffectType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -49,12 +72,51 @@ fun EffectBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(EffectType.entries) { type ->
-            FilterChip(
-                selected = type == selected,
+            EffectThumbnail(
+                type = type,
+                thumbnail = thumbnail,
+                settings = settings,
+                selected = type == settings.type,
                 onClick = { onSelect(type) },
-                label = { Text(stringResource(type.labelRes())) },
             )
         }
+    }
+}
+
+@Composable
+private fun EffectThumbnail(
+    type: EffectType,
+    thumbnail: Bitmap?,
+    settings: EffectSettings,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    Column(
+        modifier = Modifier
+            .width(88.dp)
+            .selectable(selected = selected, onClick = onClick, role = Role.Tab),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        var box = Modifier
+            .size(72.dp)
+            .clip(shape)
+            .border(if (selected) 3.dp else 1.dp, borderColor, shape)
+        if (thumbnail != null) {
+            val shader = remember(thumbnail) { createMirrorShader(mirrorTiledShader(thumbnail)) }
+            // Nur bei Muster- oder Bildwechsel aktualisieren, nicht bei jeder Slider-Bewegung.
+            val uniforms = remember(thumbnail, settings.type) { settings.copy(type = type).toShaderUniforms() }
+            box = box.drawMirror(shader, thumbnail, uniforms = { uniforms }, cover = true)
+        }
+        Box(box)
+        Text(
+            text = stringResource(type.labelRes()),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
     }
 }
 
@@ -65,6 +127,9 @@ fun EffectParameters(
     onEvent: (EditorEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val position = { x: Float?, y: Float? -> onEvent(EditorEvent.UpdatePosition(x, y)) }
+    val param = { p: Param, value: Float -> onEvent(EditorEvent.UpdateParam(p, value)) }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (settings.type) {
             EffectType.ORIGINAL -> Text(
@@ -73,40 +138,106 @@ fun EffectParameters(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             EffectType.MIRROR_H -> {
-                PositionSlider(R.string.param_axis, settings.mirrorH.position) {
-                    onEvent(EditorEvent.UpdatePosition(x = it))
+                PercentSlider(R.string.param_axis, settings.mirrorH.position, POSITION_MIN..POSITION_MAX) { position(it, null) }
+                SideChoice(settings.mirrorH.template, R.string.side_left, R.string.side_right) {
+                    onEvent(EditorEvent.UpdateTemplate(x = it))
                 }
-                SideChoice(
-                    selected = settings.mirrorH.template,
-                    startLabel = R.string.side_left,
-                    endLabel = R.string.side_right,
-                ) { onEvent(EditorEvent.UpdateTemplate(x = it)) }
             }
             EffectType.MIRROR_V -> {
-                PositionSlider(R.string.param_axis, settings.mirrorV.position) {
-                    onEvent(EditorEvent.UpdatePosition(y = it))
+                PercentSlider(R.string.param_axis, settings.mirrorV.position, POSITION_MIN..POSITION_MAX) { position(null, it) }
+                SideChoice(settings.mirrorV.template, R.string.side_top, R.string.side_bottom) {
+                    onEvent(EditorEvent.UpdateTemplate(y = it))
                 }
-                SideChoice(
-                    selected = settings.mirrorV.template,
-                    startLabel = R.string.side_top,
-                    endLabel = R.string.side_bottom,
-                ) { onEvent(EditorEvent.UpdateTemplate(y = it)) }
             }
             EffectType.MIRROR_QUAD -> {
-                PositionSlider(R.string.param_center_x, settings.quad.centerX) {
-                    onEvent(EditorEvent.UpdatePosition(x = it))
-                }
-                PositionSlider(R.string.param_center_y, settings.quad.centerY) {
-                    onEvent(EditorEvent.UpdatePosition(y = it))
-                }
+                PercentSlider(R.string.param_center_x, settings.quad.centerX, POSITION_MIN..POSITION_MAX) { position(it, null) }
+                PercentSlider(R.string.param_center_y, settings.quad.centerY, POSITION_MIN..POSITION_MAX) { position(null, it) }
                 QuadrantChoice(settings) { x, y -> onEvent(EditorEvent.UpdateTemplate(x, y)) }
             }
+            EffectType.STRIPES_H -> StripesControls(settings.stripesH, param)
+            EffectType.STRIPES_V -> StripesControls(settings.stripesV, param)
+            EffectType.GRID -> {
+                LabeledChoice(R.string.param_tiles) {
+                    ConnectedChoice(GridParams.COUNTS.toList(), settings.grid.count, { param(Param.COUNT, it.toFloat()) }) {
+                        Text(stringResource(R.string.value_grid, it))
+                    }
+                }
+                PercentSlider(R.string.param_offset_x, settings.grid.offsetX, 0f..1f) { param(Param.OFFSET_X, it) }
+                PercentSlider(R.string.param_offset_y, settings.grid.offsetY, 0f..1f) { param(Param.OFFSET_Y, it) }
+            }
+            EffectType.KALEIDOSCOPE -> RadialControls(settings.kaleidoscope, position, param)
+            EffectType.ROTATION -> RadialControls(settings.rotation, position, param)
         }
     }
 }
 
 @Composable
-private fun PositionSlider(@StringRes label: Int, value: Float, onChange: (Float) -> Unit) {
+private fun StripesControls(params: StripesParams, param: (Param, Float) -> Unit) {
+    LabeledChoice(R.string.param_count) {
+        ConnectedChoice(StripesParams.COUNTS.toList(), params.count, { param(Param.COUNT, it.toFloat()) }) {
+            Text(it.toString())
+        }
+    }
+    PercentSlider(R.string.param_offset, params.offset, 0f..1f) { param(Param.OFFSET, it) }
+}
+
+@Composable
+private fun RadialControls(
+    params: RadialParams,
+    position: (Float?, Float?) -> Unit,
+    param: (Param, Float) -> Unit,
+) {
+    // 14 mögliche Werte passen nicht in eine Button-Gruppe, daher ein Slider mit Rasterung.
+    ValueSlider(
+        label = R.string.param_segments,
+        valueText = params.segments.toString(),
+        value = params.segments.toFloat(),
+        range = RadialParams.SEGMENTS.first.toFloat()..RadialParams.SEGMENTS.last.toFloat(),
+        steps = RadialParams.SEGMENTS.last - RadialParams.SEGMENTS.first - 1,
+    ) { param(Param.COUNT, it) }
+    ValueSlider(
+        label = R.string.param_rotation,
+        valueText = stringResource(R.string.value_degrees, params.rotation.roundToInt()),
+        value = params.rotation,
+        range = 0f..RadialParams.ROTATION_MAX,
+    ) { param(Param.ROTATION, it) }
+    ValueSlider(
+        label = R.string.param_zoom,
+        valueText = stringResource(R.string.value_zoom, params.zoom),
+        value = params.zoom,
+        range = RadialParams.ZOOM_MIN..RadialParams.ZOOM_MAX,
+    ) { param(Param.ZOOM, it) }
+    PercentSlider(R.string.param_center_x, params.centerX, 0f..1f) { position(it, null) }
+    PercentSlider(R.string.param_center_y, params.centerY, 0f..1f) { position(null, it) }
+    PercentSlider(R.string.param_source_x, params.sourceX, 0f..1f) { param(Param.SOURCE_X, it) }
+    PercentSlider(R.string.param_source_y, params.sourceY, 0f..1f) { param(Param.SOURCE_Y, it) }
+}
+
+@Composable
+private fun PercentSlider(
+    @StringRes label: Int,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+) {
+    ValueSlider(
+        label = label,
+        valueText = stringResource(R.string.value_percent, (value * 100).roundToInt()),
+        value = value,
+        range = range,
+        onChange = onChange,
+    )
+}
+
+@Composable
+private fun ValueSlider(
+    @StringRes label: Int,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+    onChange: (Float) -> Unit,
+) {
     Column {
         Row {
             Text(
@@ -115,14 +246,22 @@ private fun PositionSlider(@StringRes label: Int, value: Float, onChange: (Float
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = stringResource(R.string.value_percent, (value * 100).roundToInt()),
+                text = valueText,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val state = remember { SliderState(value, trackRange = POSITION_MIN..POSITION_MAX) }
+        val state = remember(range, steps) { SliderState(value, steps, range) }
         state.value = value
         Slider(state = state, onValueChange = onChange)
+    }
+}
+
+@Composable
+private fun LabeledChoice(@StringRes label: Int, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+        content()
     }
 }
 
@@ -133,8 +272,7 @@ private fun SideChoice(
     @StringRes endLabel: Int,
     onSelect: (Side) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.param_template), style = MaterialTheme.typography.labelLarge)
+    LabeledChoice(R.string.param_template) {
         ConnectedChoice(options = Side.entries, selected = selected, onSelect = onSelect) { side ->
             Text(stringResource(if (side == Side.START) startLabel else endLabel))
         }
@@ -151,8 +289,7 @@ private enum class Quadrant(val x: Side, val y: Side, val icon: Int, val label: 
 @Composable
 private fun QuadrantChoice(settings: EffectSettings, onSelect: (Side, Side) -> Unit) {
     val selected = Quadrant.entries.first { it.x == settings.quad.templateX && it.y == settings.quad.templateY }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.param_template), style = MaterialTheme.typography.labelLarge)
+    LabeledChoice(R.string.param_template) {
         ConnectedChoice(
             options = Quadrant.entries,
             selected = selected,

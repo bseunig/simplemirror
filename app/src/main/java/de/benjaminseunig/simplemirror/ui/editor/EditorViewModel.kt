@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.benjaminseunig.simplemirror.effect.EffectSettings
 import de.benjaminseunig.simplemirror.effect.EffectType
+import de.benjaminseunig.simplemirror.effect.Param
 import de.benjaminseunig.simplemirror.effect.Side
 import de.benjaminseunig.simplemirror.effect.toBundle
 import de.benjaminseunig.simplemirror.effect.toEffectSettings
@@ -28,6 +29,7 @@ data class EditorUiState(
     val isOpen: Boolean = false,
     val isLoading: Boolean = false,
     val preview: Bitmap? = null,
+    val thumbnail: Bitmap? = null,
     val settings: EffectSettings = EffectSettings(),
 )
 
@@ -41,6 +43,7 @@ sealed interface EditorEvent {
 
     /** Vorlage-Seite je Achse; null lässt die Seite unverändert. */
     data class UpdateTemplate(val x: Side? = null, val y: Side? = null) : EditorEvent
+    data class UpdateParam(val param: Param, val value: Float) : EditorEvent
     data object Reset : EditorEvent
 }
 
@@ -83,6 +86,7 @@ class EditorViewModel(
             is EditorEvent.SelectEffect -> updateSettings { it.copy(type = event.type) }
             is EditorEvent.UpdatePosition -> updateSettings { it.withPosition(event.x, event.y) }
             is EditorEvent.UpdateTemplate -> updateSettings { it.withTemplate(event.x, event.y) }
+            is EditorEvent.UpdateParam -> updateSettings { it.withParam(event.param, event.value) }
             EditorEvent.Reset -> updateSettings { it.resetCurrent() }
         }
     }
@@ -98,9 +102,10 @@ class EditorViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val file = source()
-                val bitmap = repository.decodeScaled(file, ImageRepository.PREVIEW_MAX_EDGE)
+                val preview = repository.decodeScaled(file, ImageRepository.PREVIEW_MAX_EDGE)
+                val thumbnail = repository.decodeScaled(file, ImageRepository.THUMBNAIL_MAX_EDGE)
                 savedState[KEY_SOURCE] = file.path
-                _state.update { it.copy(isOpen = true, isLoading = false, preview = bitmap) }
+                _state.update { it.copy(isOpen = true, isLoading = false, preview = preview, thumbnail = thumbnail) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

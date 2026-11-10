@@ -17,12 +17,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -34,7 +33,6 @@ import de.benjaminseunig.simplemirror.render.MirrorShader
 import de.benjaminseunig.simplemirror.render.ShaderUniforms
 import de.benjaminseunig.simplemirror.render.createMirrorShader
 import de.benjaminseunig.simplemirror.render.mirrorTiledShader
-import de.benjaminseunig.simplemirror.render.setUniforms
 import de.benjaminseunig.simplemirror.render.toShaderUniforms
 import kotlin.math.roundToInt
 
@@ -107,19 +105,12 @@ fun MirrorPreview(
                         }
                     }
                 }
-                .drawWithCache {
-                    val brush = ShaderBrush(shader)
-                    val dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
-                    onDrawBehind {
-                        shader.setUniforms(
-                            uniforms,
-                            bitmap.width.toFloat(), bitmap.height.toFloat(),
-                            size.width, size.height,
-                        )
-                        drawRect(brush)
-                        if (originalAlpha > 0f) drawImage(original, dstSize = dstSize, alpha = originalAlpha)
-                        if (dragging) drawGuides(uniforms)
+                .drawMirror(shader, bitmap, uniforms = { uniforms }) {
+                    if (originalAlpha > 0f) {
+                        val dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                        drawImage(original, dstSize = dstSize, alpha = originalAlpha)
                     }
+                    if (dragging) drawGuides(uniforms)
                 },
         )
     }
@@ -128,12 +119,15 @@ fun MirrorPreview(
 private fun DrawScope.drawGuides(uniforms: ShaderUniforms) {
     val x = uniforms.axisX * size.width
     val y = uniforms.axisY * size.height
-    val vertical = uniforms.mode == MirrorShader.MODE_MIRROR_H || uniforms.mode == MirrorShader.MODE_MIRROR_QUAD
-    val horizontal = uniforms.mode == MirrorShader.MODE_MIRROR_V || uniforms.mode == MirrorShader.MODE_MIRROR_QUAD
+    val mode = uniforms.mode
+    val vertical = mode == MirrorShader.MODE_MIRROR_H || mode == MirrorShader.MODE_MIRROR_QUAD
+    val horizontal = mode == MirrorShader.MODE_MIRROR_V || mode == MirrorShader.MODE_MIRROR_QUAD
+    val center = mode == MirrorShader.MODE_KALEIDOSCOPE || mode == MirrorShader.MODE_ROTATION
 
     // Dunkler Rand unter heller Linie, damit sie auf hellen und dunklen Bildern sichtbar ist.
     for ((color, width) in listOf(Color.Black.copy(alpha = 0.4f) to 3.dp.toPx(), Color.White to 1.5.dp.toPx())) {
         if (vertical) drawLine(color, Offset(x, 0f), Offset(x, size.height), width)
         if (horizontal) drawLine(color, Offset(0f, y), Offset(size.width, y), width)
+        if (center) drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, y), style = Stroke(width))
     }
 }
