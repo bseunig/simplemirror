@@ -94,9 +94,13 @@ class EditorViewModel(
 
     init {
         // Nach Prozess-Tod: Quelle liegt noch im Cache, nur die Bitmap wird neu dekodiert.
-        savedState.get<String>(KEY_SOURCE)?.let { path ->
+        val path = savedState.get<String>(KEY_SOURCE)
+        if (path != null) {
             _state.update { it.copy(isOpen = true, isLoading = true) }
             load { File(path) }
+        } else {
+            // Reste einer Sitzung, die ohne Schließen endete (z. B. App aus der Übersicht gewischt).
+            clearCache()
         }
     }
 
@@ -111,9 +115,9 @@ class EditorViewModel(
                 }
             }
             EditorEvent.Close -> {
-                loadJob?.cancel()
                 savedState.remove<String>(KEY_SOURCE)
                 _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
+                clearCache()
             }
             EditorEvent.Save -> save()
             is EditorEvent.SelectEffect -> updateSettings { it.copy(type = event.type) }
@@ -134,8 +138,11 @@ class EditorViewModel(
     }
 
     private fun load(source: suspend () -> File) {
-        loadJob?.cancel()
+        val running = loadJob
+        running?.cancel()
         loadJob = viewModelScope.launch {
+            // Ein abgebrochenes Aufräumen darf die neue Quelle nicht mehr erwischen.
+            running?.join()
             try {
                 val file = source()
                 val preview = repository.decodeScaled(file, ImageRepository.PREVIEW_MAX_EDGE)
@@ -149,6 +156,17 @@ class EditorViewModel(
                 _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
                 _messages.send(EditorMessage.DecodeFailed)
             }
+        }
+    }
+
+    /** Löscht die Foto-Kopie im Cache, sobald kein Export sie mehr liest. Ein neues Foto bricht das ab. */
+    private fun clearCache() {
+        val running = loadJob
+        running?.cancel()
+        loadJob = viewModelScope.launch {
+            running?.join()
+            exportJob?.join()
+            repository.clearSource()
         }
     }
 
@@ -168,7 +186,7 @@ class EditorViewModel(
                 EditorMessage.Saved(reducedTo = if (result.reduced) result.size else null)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 EditorMessage.SaveFailed(e.toSaveFailure())
             } finally {
                 _state.update { it.copy(exportProgress = null) }

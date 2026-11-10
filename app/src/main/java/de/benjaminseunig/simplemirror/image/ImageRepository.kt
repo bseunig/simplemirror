@@ -43,6 +43,11 @@ class ImageRepository(context: Context) {
         target
     }
 
+    /** Löscht die Kopie im Cache. Aufnahmen bleiben: Die Kamera-App schreibt vielleicht gerade eine. */
+    suspend fun clearSource() = withContext(Dispatchers.IO) {
+        sourceDir.listFiles()?.forEach { it.delete() }
+    }
+
     /**
      * Kopiert Fotos einer Collage nach `cacheDir/collage/`. Nicht lesbare Fotos werden übersprungen;
      * die Reihenfolge der übrigen bleibt erhalten. Alte Fotos bleiben liegen, bis [retainCollage]
