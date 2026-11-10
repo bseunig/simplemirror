@@ -35,6 +35,10 @@
     <string name="param_zoom">Zoom</string>
     <string name="param_source_x">Quellzentrum waagerecht</string>
     <string name="param_source_y">Quellzentrum senkrecht</string>
+    <string name="tunnel">Tunnel</string>
+    <string name="tunnel_levels">Ebenen</string>
+    <string name="tunnel_scale">Skalierung pro Ebene</string>
+    <string name="tunnel_rotation">Drehung pro Ebene</string>
     <string name="value_percent">%1$d %%</string>
     <string name="value_grid">%1$d × %1$d</string>
     <string name="value_degrees">%1$d°</string>

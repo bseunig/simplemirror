@@ -78,13 +78,13 @@ fun EditorScreen(
                         bitmap = preview,
                         settings = settings,
                         contentDescription = stringResource(R.string.editor_preview),
-                        onPositionChange = { x, y -> onEvent(EditorEvent.UpdatePosition(x, y)) },
+                        onPositionChange = { x, y -> onEvent(EditorEvent.DragTo(x, y)) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
             }
             Text(
-                text = stringResource(if (settings.hasPosition) R.string.editor_hint_drag else R.string.editor_hint_compare),
+                text = stringResource(if (settings.isDraggable) R.string.editor_hint_drag else R.string.editor_hint_compare),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),

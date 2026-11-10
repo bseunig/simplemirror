@@ -160,4 +160,61 @@ class EffectSettingsTest {
             assertEquals(type.name, EffectSettings(type = type), edited.resetCurrent())
         }
     }
+
+    @Test
+    fun tunnelDefaultsMatchSpec() {
+        val expected = TunnelParams(enabled = false, levels = 6, scale = 0.75f, rotation = 0f, centerX = 0.5f, centerY = 0.5f)
+        assertEquals(expected, EffectSettings().tunnel)
+    }
+
+    @Test
+    fun tunnelValuesAreClamped() {
+        val tunnel = TunnelParams()
+            .with(TunnelParam.LEVELS, 25f)
+            .with(TunnelParam.SCALE, 0.2f)
+            .with(TunnelParam.ROTATION, -90f)
+            .with(TunnelParam.CENTER_X, 2f)
+        assertEquals(20, tunnel.levels)
+        assertEquals(0.5f, tunnel.scale)
+        assertEquals(-45f, tunnel.rotation)
+        assertEquals(1f, tunnel.centerX)
+        assertEquals(1, TunnelParams().with(TunnelParam.LEVELS, 0f).levels)
+        assertEquals(0.95f, TunnelParams().with(TunnelParam.SCALE, 1f).scale)
+    }
+
+    @Test
+    fun tunnelIsSharedAcrossEffects() {
+        val settings = EffectSettings(type = EffectType.GRID)
+            .withTunnelEnabled(true)
+            .withTunnel(TunnelParam.LEVELS, 12f)
+            .copy(type = EffectType.KALEIDOSCOPE)
+        assertTrue(settings.tunnel.enabled)
+        assertEquals(12, settings.tunnel.levels)
+    }
+
+    @Test
+    fun resetAlsoResetsTunnel() {
+        val settings = EffectSettings(type = EffectType.KALEIDOSCOPE)
+            .withParam(Param.COUNT, 12f)
+            .withTunnelEnabled(true)
+            .withTunnel(TunnelParam.SCALE, 0.6f)
+            .resetCurrent()
+        assertEquals(TunnelParams(), settings.tunnel)
+        assertEquals(RadialParams(), settings.kaleidoscope)
+    }
+
+    @Test
+    fun dragMovesPatternPositionOrTunnelCenter() {
+        val kaleidoscope = EffectSettings(type = EffectType.KALEIDOSCOPE).withTunnelEnabled(true).withDragPosition(0.2f, 0.3f)
+        assertEquals(0.2f, kaleidoscope.kaleidoscope.centerX)
+        assertEquals(0.5f, kaleidoscope.tunnel.centerX)
+
+        val grid = EffectSettings(type = EffectType.GRID).withTunnelEnabled(true).withDragPosition(0.2f, 0.3f)
+        assertEquals(0.2f, grid.tunnel.centerX)
+        assertEquals(0.3f, grid.tunnel.centerY)
+
+        val gridWithoutTunnel = EffectSettings(type = EffectType.GRID)
+        assertFalse(gridWithoutTunnel.isDraggable)
+        assertEquals(gridWithoutTunnel, gridWithoutTunnel.withDragPosition(0.2f, 0.3f))
+    }
 }

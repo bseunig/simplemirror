@@ -35,6 +35,10 @@ object MirrorShader {
         uniform float2 sourceCenter; // Quellzentrum bei Kaleidoskop und Rotation, normiert
         uniform float rotation;     // Drehung in Bogenmaß
         uniform float zoom;
+        uniform int tunnelLevels;   // 0 = Tunnel aus
+        uniform float tunnelScale;  // Skalierung s pro Ebene
+        uniform float tunnelRotation; // Drehung φ pro Ebene in Bogenmaß
+        uniform float2 tunnelCenter;
 
         const float PI = 3.14159265;
 
@@ -67,8 +71,41 @@ object MirrorShader {
             return sourceCenter + r * zoom * float2(cos(a), sin(a)) / k;
         }
 
-        half4 main(float2 fragCoord) {
-            float2 p = fragCoord / outputSize;
+        float2 rotate(float2 v, float angle) {
+            float c = cos(angle);
+            float s = sin(angle);
+            return float2(c * v.x - s * v.y, s * v.x + c * v.y);
+        }
+
+        // Tunnel: von der tiefsten Ebene abwärts die erste Ebene i suchen, deren Punkt im Bild liegt:
+        // q = c + R(−i·φ) · (p − c) / s^i. Ebene i−1 entsteht aus Ebene i durch Multiplikation mit s·R(φ).
+        float2 tunnel(float2 p) {
+            float2 k = outputSize / min(outputSize.x, outputSize.y);
+            float2 d = (p - tunnelCenter) * k;
+            // Ebenen mit |d| / s^i > Abstand zur fernsten Bildecke liegen sicher außerhalb und werden übersprungen.
+            float2 far = max(tunnelCenter, 1.0 - tunnelCenter) * k;
+            float deepest = floor(log(length(far) / max(length(d), 1e-6)) / -log(tunnelScale) + 0.001);
+            float start = clamp(deepest, 0.0, float(tunnelLevels));
+            int levels = int(start);
+
+            float2 v = rotate(d, -start * tunnelRotation) / pow(tunnelScale, start);
+            float c = cos(tunnelRotation);
+            float sn = sin(tunnelRotation);
+            for (int i = 0; i < 20; i++) {
+                if (i >= levels) {
+                    break;
+                }
+                float2 q = tunnelCenter + v / k;
+                if (q.x >= 0.0 && q.x <= 1.0 && q.y >= 0.0 && q.y <= 1.0) {
+                    return q;
+                }
+                v = float2(c * v.x - sn * v.y, sn * v.x + c * v.y) * tunnelScale;
+            }
+            return p;
+        }
+
+        // Inverse Abbildung des Musters: welcher Quellpunkt (normiert) für den Punkt p gelesen wird.
+        float2 pattern(float2 p) {
             float2 q = p;
             float n = float(count);
 
@@ -89,8 +126,15 @@ object MirrorShader {
             } else if (mode == 8) {
                 q = radial(p, n, false);
             }
+            return q;
+        }
 
-            return image.eval(q * imageSize);
+        half4 main(float2 fragCoord) {
+            float2 p = fragCoord / outputSize;
+            if (tunnelLevels > 0) {
+                p = tunnel(p);
+            }
+            return image.eval(pattern(p) * imageSize);
         }
     """
 }
@@ -123,4 +167,8 @@ fun RuntimeShader.setUniforms(
     setFloatUniform("sourceCenter", uniforms.sourceX, uniforms.sourceY)
     setFloatUniform("rotation", uniforms.rotationRadians)
     setFloatUniform("zoom", uniforms.zoom)
+    setIntUniform("tunnelLevels", uniforms.tunnelLevels)
+    setFloatUniform("tunnelScale", uniforms.tunnelScale)
+    setFloatUniform("tunnelRotation", uniforms.tunnelRotationRadians)
+    setFloatUniform("tunnelCenter", uniforms.tunnelX, uniforms.tunnelY)
 }

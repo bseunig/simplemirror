@@ -20,9 +20,29 @@ data class ShaderUniforms(
     val sourceY: Float = 0.5f,
     val rotationRadians: Float = 0f,
     val zoom: Float = 1f,
+    /** 0 = Tunnel aus. */
+    val tunnelLevels: Int = 0,
+    val tunnelScale: Float = 0.75f,
+    val tunnelRotationRadians: Float = 0f,
+    val tunnelX: Float = 0.5f,
+    val tunnelY: Float = 0.5f,
 )
 
 private fun Side.sign() = if (this == Side.START) -1f else 1f
+
+private fun Float.toRadians() = (this * PI / 180.0).toFloat()
+
+fun EffectSettings.toShaderUniforms(): ShaderUniforms {
+    val uniforms = patternUniforms()
+    if (!tunnel.enabled) return uniforms
+    return uniforms.copy(
+        tunnelLevels = tunnel.levels,
+        tunnelScale = tunnel.scale,
+        tunnelRotationRadians = tunnel.rotation.toRadians(),
+        tunnelX = tunnel.centerX,
+        tunnelY = tunnel.centerY,
+    )
+}
 
 private fun RadialParams.toUniforms(mode: Int) = ShaderUniforms(
     mode = mode,
@@ -31,11 +51,11 @@ private fun RadialParams.toUniforms(mode: Int) = ShaderUniforms(
     count = segments,
     sourceX = sourceX,
     sourceY = sourceY,
-    rotationRadians = (rotation * PI / 180.0).toFloat(),
+    rotationRadians = rotation.toRadians(),
     zoom = zoom,
 )
 
-fun EffectSettings.toShaderUniforms(): ShaderUniforms = when (type) {
+private fun EffectSettings.patternUniforms(): ShaderUniforms = when (type) {
     EffectType.ORIGINAL -> ShaderUniforms(MirrorShader.MODE_ORIGINAL)
     EffectType.MIRROR_H -> ShaderUniforms(
         mode = MirrorShader.MODE_MIRROR_H,

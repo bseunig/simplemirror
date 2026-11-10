@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -92,7 +93,7 @@ fun MirrorPreview(
                             } finally {
                                 showOriginal = false
                             }
-                            dragStart != null && currentSettings.hasPosition -> try {
+                            dragStart != null && currentSettings.isDraggable -> try {
                                 dragging = true
                                 report(dragStart)
                                 drag(dragStart.id) { change ->
@@ -123,11 +124,18 @@ private fun DrawScope.drawGuides(uniforms: ShaderUniforms) {
     val vertical = mode == MirrorShader.MODE_MIRROR_H || mode == MirrorShader.MODE_MIRROR_QUAD
     val horizontal = mode == MirrorShader.MODE_MIRROR_V || mode == MirrorShader.MODE_MIRROR_QUAD
     val center = mode == MirrorShader.MODE_KALEIDOSCOPE || mode == MirrorShader.MODE_ROTATION
+    // Muster ohne eigene Position: Ziehen verschiebt das Tunnelzentrum.
+    val tunnel = !vertical && !horizontal && !center && uniforms.tunnelLevels > 0
 
     // Dunkler Rand unter heller Linie, damit sie auf hellen und dunklen Bildern sichtbar ist.
     for ((color, width) in listOf(Color.Black.copy(alpha = 0.4f) to 3.dp.toPx(), Color.White to 1.5.dp.toPx())) {
         if (vertical) drawLine(color, Offset(x, 0f), Offset(x, size.height), width)
         if (horizontal) drawLine(color, Offset(0f, y), Offset(size.width, y), width)
         if (center) drawCircle(color, radius = 12.dp.toPx(), center = Offset(x, y), style = Stroke(width))
+        if (tunnel) {
+            val half = 10.dp.toPx()
+            val c = Offset(uniforms.tunnelX * size.width, uniforms.tunnelY * size.height)
+            drawRect(color, topLeft = c - Offset(half, half), size = Size(2 * half, 2 * half), style = Stroke(width))
+        }
     }
 }

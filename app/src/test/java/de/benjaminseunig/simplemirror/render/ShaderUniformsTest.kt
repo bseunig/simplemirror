@@ -8,6 +8,7 @@ import de.benjaminseunig.simplemirror.effect.QuadParams
 import de.benjaminseunig.simplemirror.effect.RadialParams
 import de.benjaminseunig.simplemirror.effect.Side
 import de.benjaminseunig.simplemirror.effect.StripesParams
+import de.benjaminseunig.simplemirror.effect.TunnelParams
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -76,5 +77,25 @@ class ShaderUniformsTest {
         assertEquals(1.5f, uniforms.zoom)
         val rotation = EffectSettings(type = EffectType.ROTATION, rotation = params).toShaderUniforms()
         assertEquals(uniforms.copy(mode = MirrorShader.MODE_ROTATION), rotation)
+    }
+
+    @Test
+    fun tunnelOffMeansZeroLevels() {
+        assertEquals(0, EffectSettings().toShaderUniforms().tunnelLevels)
+    }
+
+    @Test
+    fun tunnelIsAddedToAnyPattern() {
+        val tunnel = TunnelParams(enabled = true, levels = 20, scale = 0.6f, rotation = -45f, centerX = 0.3f, centerY = 0.7f)
+        EffectType.entries.forEach { type ->
+            val withTunnel = EffectSettings(type = type, tunnel = tunnel).toShaderUniforms()
+            val without = EffectSettings(type = type).toShaderUniforms()
+            assertEquals(type.name, without, withTunnel.copy(tunnelLevels = 0, tunnelScale = 0.75f, tunnelRotationRadians = 0f, tunnelX = 0.5f, tunnelY = 0.5f))
+            assertEquals(20, withTunnel.tunnelLevels)
+            assertEquals(0.6f, withTunnel.tunnelScale)
+            assertEquals((-Math.PI / 4).toFloat(), withTunnel.tunnelRotationRadians, 1e-6f)
+            assertEquals(0.3f, withTunnel.tunnelX)
+            assertEquals(0.7f, withTunnel.tunnelY)
+        }
     }
 }

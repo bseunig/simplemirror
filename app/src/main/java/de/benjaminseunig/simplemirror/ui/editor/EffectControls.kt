@@ -2,22 +2,27 @@ package de.benjaminseunig.simplemirror.ui.editor
 
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -39,6 +44,8 @@ import de.benjaminseunig.simplemirror.effect.Param
 import de.benjaminseunig.simplemirror.effect.RadialParams
 import de.benjaminseunig.simplemirror.effect.Side
 import de.benjaminseunig.simplemirror.effect.StripesParams
+import de.benjaminseunig.simplemirror.effect.TunnelParam
+import de.benjaminseunig.simplemirror.effect.TunnelParams
 import de.benjaminseunig.simplemirror.render.createMirrorShader
 import de.benjaminseunig.simplemirror.render.mirrorTiledShader
 import de.benjaminseunig.simplemirror.render.toShaderUniforms
@@ -105,8 +112,10 @@ private fun EffectThumbnail(
             .border(if (selected) 3.dp else 1.dp, borderColor, shape)
         if (thumbnail != null) {
             val shader = remember(thumbnail) { createMirrorShader(mirrorTiledShader(thumbnail)) }
-            // Nur bei Muster- oder Bildwechsel aktualisieren, nicht bei jeder Slider-Bewegung.
-            val uniforms = remember(thumbnail, settings.type) { settings.copy(type = type).toShaderUniforms() }
+            // Nur bei Muster- oder Bildwechsel aktualisieren, nicht bei jeder Slider-Bewegung; ohne Tunnel.
+            val uniforms = remember(thumbnail, settings.type) {
+                settings.copy(type = type, tunnel = TunnelParams()).toShaderUniforms()
+            }
             box = box.drawMirror(shader, thumbnail, uniforms = { uniforms }, cover = true)
         }
         Box(box)
@@ -167,6 +176,52 @@ fun EffectParameters(
             }
             EffectType.KALEIDOSCOPE -> RadialControls(settings.kaleidoscope, position, param)
             EffectType.ROTATION -> RadialControls(settings.rotation, position, param)
+        }
+        HorizontalDivider()
+        TunnelControls(settings.tunnel, onEvent)
+    }
+}
+
+@Composable
+private fun TunnelControls(tunnel: TunnelParams, onEvent: (EditorEvent) -> Unit) {
+    val update = { p: TunnelParam, value: Float -> onEvent(EditorEvent.UpdateTunnel(p, value)) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = tunnel.enabled,
+                role = Role.Switch,
+                onValueChange = { onEvent(EditorEvent.ToggleTunnel(it)) },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.tunnel),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f),
+        )
+        Switch(checked = tunnel.enabled, onCheckedChange = null)
+    }
+    AnimatedVisibility(visible = tunnel.enabled) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            ValueSlider(
+                label = R.string.tunnel_levels,
+                valueText = tunnel.levels.toString(),
+                value = tunnel.levels.toFloat(),
+                range = TunnelParams.LEVELS.first.toFloat()..TunnelParams.LEVELS.last.toFloat(),
+                steps = TunnelParams.LEVELS.last - TunnelParams.LEVELS.first - 1,
+            ) { update(TunnelParam.LEVELS, it) }
+            PercentSlider(R.string.tunnel_scale, tunnel.scale, TunnelParams.SCALE_MIN..TunnelParams.SCALE_MAX) {
+                update(TunnelParam.SCALE, it)
+            }
+            ValueSlider(
+                label = R.string.tunnel_rotation,
+                valueText = stringResource(R.string.value_degrees, tunnel.rotation.roundToInt()),
+                value = tunnel.rotation,
+                range = -TunnelParams.ROTATION_MAX..TunnelParams.ROTATION_MAX,
+            ) { update(TunnelParam.ROTATION, it) }
+            PercentSlider(R.string.param_center_x, tunnel.centerX, 0f..1f) { update(TunnelParam.CENTER_X, it) }
+            PercentSlider(R.string.param_center_y, tunnel.centerY, 0f..1f) { update(TunnelParam.CENTER_Y, it) }
         }
     }
 }

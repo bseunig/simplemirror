@@ -14,6 +14,7 @@ fun EffectSettings.toBundle(): Bundle = Bundle().apply {
     putBundle("grid", grid.toBundle())
     putBundle("kaleidoscope", kaleidoscope.toBundle())
     putBundle("rotation", rotation.toBundle())
+    putBundle("tunnel", tunnel.toBundle())
 }
 
 fun Bundle.toEffectSettings(): EffectSettings {
@@ -28,6 +29,7 @@ fun Bundle.toEffectSettings(): EffectSettings {
         grid = getBundle("grid")?.toGridParams() ?: defaults.grid,
         kaleidoscope = getBundle("kaleidoscope")?.toRadialParams() ?: defaults.kaleidoscope,
         rotation = getBundle("rotation")?.toRadialParams() ?: defaults.rotation,
+        tunnel = getBundle("tunnel")?.toTunnelParams() ?: defaults.tunnel,
     )
 }
 
@@ -83,4 +85,22 @@ private fun Bundle.toRadialParams() = RadialParams(
     sourceX = getFloat("sourceX"),
     sourceY = getFloat("sourceY"),
     zoom = getFloat("zoom"),
+).normalized()
+
+private fun TunnelParams.toBundle() = Bundle().apply {
+    putBoolean("enabled", enabled)
+    putInt("levels", levels)
+    putFloat("scale", scale)
+    putFloat("rotation", rotation)
+    putFloat("centerX", centerX)
+    putFloat("centerY", centerY)
+}
+
+private fun Bundle.toTunnelParams() = TunnelParams(
+    enabled = getBoolean("enabled"),
+    levels = getInt("levels"),
+    scale = getFloat("scale"),
+    rotation = getFloat("rotation"),
+    centerX = getFloat("centerX"),
+    centerY = getFloat("centerY"),
 ).normalized()

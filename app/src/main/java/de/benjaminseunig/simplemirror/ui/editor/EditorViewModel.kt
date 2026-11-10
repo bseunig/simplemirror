@@ -10,6 +10,7 @@ import de.benjaminseunig.simplemirror.effect.EffectSettings
 import de.benjaminseunig.simplemirror.effect.EffectType
 import de.benjaminseunig.simplemirror.effect.Param
 import de.benjaminseunig.simplemirror.effect.Side
+import de.benjaminseunig.simplemirror.effect.TunnelParam
 import de.benjaminseunig.simplemirror.effect.toBundle
 import de.benjaminseunig.simplemirror.effect.toEffectSettings
 import de.benjaminseunig.simplemirror.image.ImageRepository
@@ -44,6 +45,11 @@ sealed interface EditorEvent {
     /** Vorlage-Seite je Achse; null lässt die Seite unverändert. */
     data class UpdateTemplate(val x: Side? = null, val y: Side? = null) : EditorEvent
     data class UpdateParam(val param: Param, val value: Float) : EditorEvent
+    data class ToggleTunnel(val enabled: Boolean) : EditorEvent
+    data class UpdateTunnel(val param: TunnelParam, val value: Float) : EditorEvent
+
+    /** Ziehen auf der Vorschau: Position des Musters bzw. Tunnelzentrum, normiert 0..1. */
+    data class DragTo(val x: Float, val y: Float) : EditorEvent
     data object Reset : EditorEvent
 }
 
@@ -87,6 +93,9 @@ class EditorViewModel(
             is EditorEvent.UpdatePosition -> updateSettings { it.withPosition(event.x, event.y) }
             is EditorEvent.UpdateTemplate -> updateSettings { it.withTemplate(event.x, event.y) }
             is EditorEvent.UpdateParam -> updateSettings { it.withParam(event.param, event.value) }
+            is EditorEvent.ToggleTunnel -> updateSettings { it.withTunnelEnabled(event.enabled) }
+            is EditorEvent.UpdateTunnel -> updateSettings { it.withTunnel(event.param, event.value) }
+            is EditorEvent.DragTo -> updateSettings { it.withDragPosition(event.x, event.y) }
             EditorEvent.Reset -> updateSettings { it.resetCurrent() }
         }
     }
