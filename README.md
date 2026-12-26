@@ -2,7 +2,7 @@
 
 Android-App für Spiegeleffekte und Foto-Collagen. Alles läuft lokal auf dem Gerät: Die App hat keine Internet-Berechtigung und kein Tracking, und sie speichert Exporte ohne die EXIF-Metadaten der Originale.
 
-> **Vollständig mit Claude entwickelt.** Quelltext, Tests, Skripte und Dokumentation dieses Projekts hat Claude, das KI-Modell von Anthropic, in [Claude Code](https://claude.com/claude-code) geschrieben. Mehr dazu unter [Entwicklung mit Claude](#entwicklung-mit-claude).
+> **Vollständig mit Claude entwickelt.** Quelltext, Tests, Skripte und Dokumentation dieses Projekts hat Claude, das KI-Modell von Anthropic, in [Claude Code](https://claude.com/claude-code) geschrieben. Ein Mensch hat die fertige App getestet, den Code aber nicht geprüft. Mehr dazu unter [Entwicklung mit Claude](#entwicklung-mit-claude).
 
 <p align="center">
   <img src="docs/screenshots/start.png" width="32%" alt="Startbildschirm mit den Bereichen Spiegeln und Collage">
@@ -108,7 +108,7 @@ Den Keystore gut sichern: Ohne ihn lassen sich keine Updates für bereits instal
 
 ## Entwicklung mit Claude
 
-Simple Mirror ist vollständig mit Claude entstanden: App, Shader, Tests, Skripte und Dokumentation. Nicht von Claude stammen die unter [Lizenz](#lizenz) genannten Komponenten.
+Simple Mirror ist vollständig mit Claude entstanden: App, Shader, Tests, Skripte und Dokumentation. Ein Mensch hat die fertige App getestet. Eine Prüfung des Codes durch Menschen hat nicht stattgefunden. Nicht von Claude stammen die unter [Lizenz](#lizenz) genannten Komponenten.
 
 Gearbeitet wurde in Meilensteinen nach [SPEC.md](SPEC.md). Die Arbeitsregeln für Claude stehen in [CLAUDE.md](CLAUDE.md).
 
