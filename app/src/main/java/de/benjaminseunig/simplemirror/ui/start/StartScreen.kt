@@ -27,7 +27,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -49,6 +54,9 @@ fun StartScreen(
     onTakePhoto: () -> Unit,
     onCreateCollage: () -> Unit,
 ) {
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+    if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -94,6 +102,9 @@ fun StartScreen(
                 Spacer(Modifier.height(24.dp))
                 CircularProgressIndicator()
             }
+
+            Spacer(Modifier.height(24.dp))
+            TextButton(onClick = { showAbout = true }) { Text(stringResource(R.string.about_title)) }
         }
     }
 }

@@ -146,5 +146,14 @@
     <string name="save_failed_no_space">Speichern fehlgeschlagen: Nicht genügend Speicherplatz.</string>
     <string name="save_failed_render">Speichern fehlgeschlagen: Das Bild konnte nicht berechnet werden.</string>
 
+    <string name="about_title">Über diese App</string>
+    <string name="about_version">Simple Mirror %1$s</string>
+    <string name="about_origin">Vollständig mit Claude entwickelt, dem KI-Modell von Anthropic.</string>
+    <string name="about_license">Simple Mirror steht unter der Mozilla Public License 2.0. AndroidX, Jetpack Compose, Kotlin und die Material Symbols stehen unter der Apache License 2.0.</string>
+    <string name="about_source_url" translatable="false">https://github.com/bseunig/simplemirror</string>
+    <string name="about_open_source">Quelltext auf GitHub öffnen</string>
+    <string name="license_mpl">Mozilla Public License 2.0</string>
+    <string name="license_apache">Apache License 2.0</string>
+
     <string name="error_decode">Dieses Bild kann nicht geöffnet werden.</string>
 </resources>
