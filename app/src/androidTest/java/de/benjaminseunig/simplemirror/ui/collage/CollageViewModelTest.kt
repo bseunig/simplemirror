@@ -107,6 +107,21 @@ class CollageViewModelTest {
     }
 
     @Test
+    fun swapWhileReplacingDoesNotReplaceTheWrongPhoto() {
+        val files = cachedPhotos(3)
+        val viewModel = createViewModel(restoredState(files))
+        viewModel.awaitState { it.photos.size == 3 }
+
+        instrumentation.runOnMainSync {
+            viewModel.onEvent(CollageEvent.ReplacePhoto(0, pickedPhotos(1).single()))
+            viewModel.onEvent(CollageEvent.SwapCells(0, 1))
+        }
+        val paths = viewModel.awaitState { !it.isLoading }.settings.photos.map { it.path }
+        assertFalse("das zum Ersetzen gewählte Foto ist noch da", files[0].path in paths)
+        assertTrue("ein anderes Foto wurde ersetzt", files[1].path in paths)
+    }
+
+    @Test
     fun designChangedWhileNewPhotosLoadIsKept() {
         val viewModel = createViewModel(restoredState(cachedPhotos(2)))
         val design = viewModel.awaitState { !it.isLoading }.settings.design.copy(cornerRadius = 0.1f)

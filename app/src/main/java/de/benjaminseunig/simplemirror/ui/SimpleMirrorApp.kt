@@ -67,6 +67,7 @@ fun SimpleMirrorApp() {
     }
     val collageState by collageViewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     val resources = LocalResources.current
     LaunchedEffect(editorViewModel) {
@@ -104,11 +105,14 @@ fun SimpleMirrorApp() {
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val uri = pendingCapture
         pendingCapture = null
-        if (saved && uri != null) editorViewModel.onEvent(EditorEvent.OpenImage(uri))
+        if (saved && uri != null) {
+            editorViewModel.onEvent(EditorEvent.OpenImage(uri))
+        } else {
+            scope.launch { repository.clearCaptures() }
+        }
     }
     // Collage: 2–9 Fotos; bei nur einem Foto Hinweis und Auswahl erneut anbieten (SPEC 9).
     // Ist die Collage schon offen, ersetzt die Auswahl die bisherige („Fotos ändern“).
-    val scope = rememberCoroutineScope()
     lateinit var pickCollage: ManagedActivityResultLauncher<PickVisualMediaRequest, List<Uri>>
     pickCollage = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(maxItems = LayoutCatalog.MAX_PHOTOS),

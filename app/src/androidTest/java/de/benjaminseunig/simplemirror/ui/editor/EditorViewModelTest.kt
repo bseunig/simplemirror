@@ -104,6 +104,16 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun unreadablePhotoLeavesNoCopy() {
+        picked.writeText("kein Bild")
+        val viewModel = createViewModel()
+        instrumentation.runOnMainSync { viewModel.onEvent(EditorEvent.OpenImage(Uri.fromFile(picked))) }
+        runBlocking { withTimeout(10_000) { assertEquals(EditorMessage.DecodeFailed, viewModel.messages.first()) } }
+        assertFalse(viewModel.state.value.isOpen)
+        assertEquals(0, cachedFileCount())
+    }
+
+    @Test
     fun openRightAfterCloseKeepsTheNewPhoto() {
         writePhoto(picked)
         val viewModel = createViewModel()

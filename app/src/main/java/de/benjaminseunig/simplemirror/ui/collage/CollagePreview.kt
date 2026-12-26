@@ -236,15 +236,19 @@ private fun CollageCell(
                         null -> {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             var released = false
-                            do {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.first()
-                                if (change.isConsumed) break
-                                onSwapMoveState(change.position)
-                                change.consume()
-                                if (!change.pressed) released = true
-                            } while (event.changes.any { it.pressed })
-                            if (released) onSwapEndState() else onSwapCancelState()
+                            // finally: Auch wenn die Geste abbricht, weil sich das Foto ändert, verschwindet das angehobene Bild.
+                            try {
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.first()
+                                    if (change.isConsumed) break
+                                    onSwapMoveState(change.position)
+                                    change.consume()
+                                    if (!change.pressed) released = true
+                                } while (event.changes.any { it.pressed })
+                            } finally {
+                                if (released) onSwapEndState() else onSwapCancelState()
+                            }
                         }
                         // Phase 2b: verschieben und zoomen; lokal weiterrechnen, das ViewModel hinkt einen Frame hinterher.
                         Gesture.TRANSFORM -> do {

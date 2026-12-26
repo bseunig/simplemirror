@@ -146,6 +146,8 @@ class CollageViewModel(
     }
 
     private fun swap(from: Int, to: Int) {
+        // „Ersetzen“ merkt sich die Zelle; ein Tausch währenddessen würde das falsche Foto treffen.
+        if (_state.value.isLoading) return
         val photos = _state.value.photos
         if (from == to || from !in photos.indices || to !in photos.indices) return
         val swapped = photos.toMutableList().apply {

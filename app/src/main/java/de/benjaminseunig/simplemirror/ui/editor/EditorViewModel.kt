@@ -167,6 +167,7 @@ class EditorViewModel(
                 savedState.remove<String>(KEY_SOURCE)
                 savedState.remove<Bundle>(KEY_BASELINE)
                 _state.update { EditorUiState(settings = it.settings, exportProgress = it.exportProgress) }
+                repository.clearSource()
                 _messages.send(EditorMessage.DecodeFailed)
             }
         }

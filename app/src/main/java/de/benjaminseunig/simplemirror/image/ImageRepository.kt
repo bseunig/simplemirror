@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 
 enum class BitmapMemory { DEFAULT, HARDWARE, SOFTWARE }
 
@@ -24,9 +25,10 @@ class ImageRepository(context: Context) {
     private val capturesDir = File(appContext.cacheDir, "captures")
     private val collageDir = File(appContext.cacheDir, "collage")
 
-    /** Ziel-URI für die Kamera-App (`TakePicture`). */
+    /** Ziel-URI für die Kamera-App (`TakePicture`). Reste früherer, abgebrochener Aufnahmen werden gelöscht. */
     fun createCaptureUri(): Uri {
         capturesDir.mkdirs()
+        capturesDir.listFiles()?.forEach { it.delete() }
         val file = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
         return FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
     }
@@ -41,6 +43,11 @@ class ImageRepository(context: Context) {
         sourceDir.listFiles()?.filter { it != target }?.forEach { it.delete() }
         capturesDir.listFiles()?.forEach { it.delete() }
         target
+    }
+
+    /** Löscht abgebrochene Aufnahmen. Nur aufrufen, wenn die Kamera-App fertig ist. */
+    suspend fun clearCaptures() = withContext(Dispatchers.IO) {
+        capturesDir.listFiles()?.forEach { it.delete() }
     }
 
     /** Löscht die Kopie im Cache. Aufnahmen bleiben: Die Kamera-App schreibt vielleicht gerade eine. */
@@ -114,9 +121,7 @@ class ImageRepository(context: Context) {
         try {
             val output = resolver.openOutputStream(uri) ?: throw IOException("Ziel nicht beschreibbar: $uri")
             output.use {
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it)) {
-                    throw IOException("JPEG-Kodierung fehlgeschlagen")
-                }
+                bitmap.writeJpeg(it)
             }
             resolver.update(uri, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
             uri
@@ -133,4 +138,26 @@ class ImageRepository(context: Context) {
         const val JPEG_QUALITY = 95
         val EXPORT_DIRECTORY = "${Environment.DIRECTORY_PICTURES}/SimpleMirror"
     }
+}
+
+/**
+ * `Bitmap.compress` verschluckt Schreibfehler und meldet nur `false`. Der ursprüngliche Fehler bleibt
+ * hier als Ursache erhalten, damit etwa „Speicher voll“ erkannt wird.
+ */
+internal fun Bitmap.writeJpeg(output: OutputStream) {
+    var writeError: IOException? = null
+    val recording = object : OutputStream() {
+        override fun write(b: Int) = record { output.write(b) }
+        override fun write(b: ByteArray, off: Int, len: Int) = record { output.write(b, off, len) }
+        override fun flush() = record { output.flush() }
+
+        private inline fun record(block: () -> Unit) = try {
+            block()
+        } catch (e: IOException) {
+            writeError = writeError ?: e
+            throw e
+        }
+    }
+    val success = compress(Bitmap.CompressFormat.JPEG, ImageRepository.JPEG_QUALITY, recording)
+    if (!success || writeError != null) throw IOException("JPEG-Kodierung fehlgeschlagen", writeError)
 }
