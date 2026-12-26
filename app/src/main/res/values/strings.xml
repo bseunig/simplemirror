@@ -148,7 +148,6 @@
 
     <string name="about_title">Über diese App</string>
     <string name="about_version">Simple Mirror %1$s</string>
-    <string name="about_origin">Vollständig mit Claude entwickelt, dem KI-Modell von Anthropic.</string>
     <string name="about_license">Simple Mirror steht unter der Mozilla Public License 2.0. AndroidX, Jetpack Compose, Kotlin und die Material Symbols stehen unter der Apache License 2.0.</string>
     <string name="about_source_url" translatable="false">https://github.com/bseunig/simplemirror</string>
     <string name="about_open_source">Quelltext auf GitHub öffnen</string>

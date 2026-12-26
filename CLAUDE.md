@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **`SPEC.md` ist die verbindliche Grundlage.** Meilensteine (SPEC §12) nacheinander abarbeiten, jeden vor der Umsetzung planen, bei Unklarheiten oder Widersprüchen nachfragen statt Annahmen treffen. Nach jedem Meilenstein: bauen, im Emulator testen, Lint, committen. Code sparsam kommentieren.
 
-Aktueller Stand: alle Meilensteine abgeschlossen, Version 1.1.0. Öffentliches Repository `bseunig/simplemirror` unter MPL-2.0: nichts Privates (Namen, Orte, Gerätenamen, Pfade, echte Fotos oder Koordinaten) in Dateien, Tests oder Commits.
+Aktueller Stand: alle Meilensteine abgeschlossen, Version 1.1.1. Öffentliches Repository `bseunig/simplemirror` unter MPL-2.0: nichts Privates (Namen, Orte, Gerätenamen, Pfade, echte Fotos oder Koordinaten) in Dateien, Tests oder Commits.
 
 ## Befehle
 
@@ -24,7 +24,7 @@ Aktueller Stand: alle Meilensteine abgeschlossen, Version 1.1.0. Öffentliches R
 ./gradlew assembleRelease               # benötigt Signier-Properties (s. u.)
 Release/release.sh                      # Tests, Release-APK, Prüfung von Signatur und Berechtigungen
 Release/release.sh --publish            # GitHub-Release nach Rückfrage; startet nur der Nutzer selbst
-apkanalyzer manifest permissions app/build/outputs/apk/release/SimpleMirror-1.1.0-release.apk   # erwartet nur DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+apkanalyzer manifest permissions app/build/outputs/apk/release/SimpleMirror-1.1.1-release.apk   # erwartet nur DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 ```
 
 ## Build-Besonderheiten

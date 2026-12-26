@@ -54,7 +54,6 @@ private fun AboutOverview(onShowLicense: (License) -> Unit, onDismiss: () -> Uni
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.about_version, version))
-                Text(stringResource(R.string.about_origin))
                 Text(stringResource(R.string.about_license))
                 Text(sourceUrl, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = {
