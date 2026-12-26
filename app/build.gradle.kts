@@ -13,7 +13,7 @@ val signingPropertyNames = listOf(
 val signingProperties = signingPropertyNames.associateWith { providers.gradleProperty(it).orNull }
 val missingSigningProperties = signingProperties.filterValues { it.isNullOrBlank() }.keys.toList()
 
-val appVersionName = "1.0.0"
+val appVersionName = "1.1.0"
 
 // Ergibt SimpleMirror-1.0.0-release.apk bzw. -debug.apk.
 base {
@@ -23,14 +23,16 @@ base {
 android {
     namespace = "de.benjaminseunig.simplemirror"
     compileSdk {
-        version = release(37)
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
         applicationId = "de.benjaminseunig.simplemirror"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
