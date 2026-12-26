@@ -1,6 +1,12 @@
 # Simple Mirror
 
-Android-App für Spiegeleffekte und Foto-Collagen. Alles läuft lokal auf dem Gerät: Die App hat keine Internet-Berechtigung, kein Tracking und speichert Exporte ohne die EXIF-Metadaten der Originale.
+Android-App für Spiegeleffekte und Foto-Collagen. Alles läuft lokal auf dem Gerät: Die App hat keine Internet-Berechtigung und kein Tracking, und sie speichert Exporte ohne die EXIF-Metadaten der Originale.
+
+> **Vollständig mit Claude entwickelt.** Quelltext, Tests, Skripte und Dokumentation dieses Projekts hat Claude, das KI-Modell von Anthropic, in [Claude Code](https://claude.com/claude-code) geschrieben. Mehr dazu unter [Entwicklung mit Claude](#entwicklung-mit-claude).
+
+| Start | Spiegeln | Collage |
+| --- | --- | --- |
+| ![Startbildschirm mit den Bereichen Spiegeln und Collage](docs/screenshots/start.png) | ![Spiegel-Editor mit Kaleidoskop, Musterleiste und Reglern](docs/screenshots/kaleidoskop.png) | ![Collage-Editor mit drei Bildern und Layout-Auswahl](docs/screenshots/collage.png) |
 
 ## Funktionen
 
@@ -8,95 +14,113 @@ Android-App für Spiegeleffekte und Foto-Collagen. Alles läuft lokal auf dem Ge
 
 - Muster: Links ↔ Rechts, Oben ↔ Unten, 4-fach, Nebeneinander, Übereinander, Raster, Kaleidoskop (3–16 Segmente), Rotation
 - Zuschaltbarer Tunnel-Effekt (bis zu 20 Ebenen) für jedes Muster
-- Achse bzw. Zentrum per Ziehen auf der Vorschau verschieben; Gedrückthalten zeigt das Original
-- Export als JPEG in voller Auflösung (höchstens 24 Megapixel), berechnet auf der GPU
+- Export als JPEG in Originalauflösung, höchstens 24 Megapixel und 8192 px je Kante, berechnet auf der GPU
 
 **Collage** – 2 bis 9 Fotos:
 
 - 25 Raster-Vorlagen, passend zur Fotozahl
-- Ausschnitt je Zelle verschieben und zoomen, Fotos tauschen (lange drücken und ziehen) oder ersetzen
+- Ausschnitt je Zelle verschieben und zoomen, Fotos tauschen oder ersetzen
 - Seitenverhältnis, Innenabstand, Außenrand, Eckenradius und Hintergrundfarbe
 - Export als JPEG mit 4096 px an der längeren Kante
 
-Exporte landen in `Bilder/SimpleMirror`.
-
 ## Voraussetzungen
 
-- Android 13 (API 33) oder neuer – die Effekte nutzen AGSL-Shader (`RuntimeShader`)
-- Entwickelt für das Pixel 9 Pro mit Android 17; das Layout passt sich Querformat, Tablets und Foldables an
+Android 13 (API 33) oder neuer; die Effekte nutzen AGSL-Shader (`RuntimeShader`). Das Layout passt sich Querformat, Tablets und Foldables an.
+
+## Installation und Updates
+
+**Mit automatischen Updates:** [Obtainium](https://github.com/ImranR98/Obtainium) installiert Apps direkt aus ihren GitHub-Releases und hält sie aktuell.
+
+1. In Obtainium eine App hinzufügen und `https://github.com/bseunig/simplemirror` als Quelle eintragen.
+2. Simple Mirror **über Obtainium** installieren. Nur dann darf Obtainium spätere Fassungen ohne Rückfrage einspielen.
+3. In den Einstellungen von Obtainium die stille Installation im Hintergrund einschalten.
+
+**Von Hand:** die APK von den [Releases](https://github.com/bseunig/simplemirror/releases) laden, auf dem Gerät öffnen und die Installation aus dieser Quelle erlauben. Updates dann ebenso.
+
+Simple Mirror sucht nicht selbst nach Updates, denn dafür bräuchte die App Zugriff auf das Internet. Android nimmt ein Update nur an, wenn es mit demselben Schlüssel signiert ist wie die installierte Fassung. Der SHA-256-Fingerabdruck des Zertifikats steht in [`Release/signing-cert.sha256`](Release/signing-cert.sha256).
+
+## Nutzung
+
+- **Spiegeln:** „Foto auswählen“ oder „Foto aufnehmen“, ein Muster antippen und die Regler anpassen. Ziehen auf der Vorschau verschiebt Achse bzw. Zentrum, Gedrückthalten zeigt das Original.
+- **Collage:** „Collage erstellen“ und 2 bis 9 Fotos wählen. Ziehen verschiebt den Ausschnitt einer Zelle, zwei Finger zoomen. Antippen wählt eine Zelle zum Ersetzen aus. Lange drücken und auf eine andere Zelle ziehen tauscht zwei Fotos.
+- **Speichern** legt das Ergebnis in `Bilder/SimpleMirror` ab. Die Originale bleiben unverändert.
+
+## Bekannte Einschränkungen
+
+- Oberfläche nur auf Deutsch
+- Ausgabe nur als JPEG in sRGB; Ultra-HDR-Helligkeit geht verloren, transparente Stellen werden beim Spiegeln weiß
+- Spiegeleffekte und Collagen lassen sich nicht in einem Schritt kombinieren; dafür das Ergebnis speichern und neu öffnen
+- Kein Teilen-Dialog und kein Empfangen über „Teilen“ aus anderen Apps
 
 ## Berechtigungen
 
-Die Release-APK fordert keine Berechtigungen an. Fotos kommen über den System-Photo-Picker, die Kamera über die Kamera-App des Systems, gespeichert wird über `MediaStore` in den eigenen Ordner. Die einzige Berechtigung im Manifest ist `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, die das Build-System automatisch für interne Zwecke ergänzt.
+Simple Mirror fordert keine Berechtigungen an. Fotos kommen über die Fotoauswahl des Systems, Aufnahmen über die Kamera-App, gespeichert wird über `MediaStore` in den eigenen Ordner. Im Manifest steht nur `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, die AndroidX für interne Zwecke ergänzt.
 
-Prüfen:
+Ein geöffnetes Foto liegt als Kopie im geschützten Cache der App und wird beim Schließen oder beim nächsten Start gelöscht.
 
-```bash
-apkanalyzer manifest permissions app/build/outputs/apk/release/SimpleMirror-1.0.0-release.apk
-```
+## Aus den Quellen bauen
 
-## Bauen
+Benötigt:
 
-Benötigt JDK 17 oder neuer und das Android SDK (compileSdk 37). Gradle lädt der Wrapper selbst.
-
-```bash
-./gradlew assembleDebug        # Debug-APK, applicationId mit Suffix .debug
-./gradlew installDebug         # auf verbundenem Gerät oder Emulator installieren
-```
-
-Debug- und Release-Version lassen sich parallel installieren.
-
-## Release signieren
-
-Keystore und Passwörter gehören **nicht** ins Repository (`*.jks`, `*.keystore` und `keystore.properties` sind in `.gitignore`).
-
-1. Keystore einmalig anlegen, z. B. außerhalb des Projekts:
-
-   ```bash
-   keytool -genkeypair -v -keystore ~/keys/simplemirror.jks -alias simplemirror \
-       -keyalg RSA -keysize 4096 -validity 10000
-   ```
-
-2. Die vier Werte in `~/.gradle/gradle.properties` eintragen (Datei liegt im Home-Verzeichnis, nicht im Projekt):
-
-   ```properties
-   SIMPLEMIRROR_STORE_FILE=/Users/<name>/keys/simplemirror.jks
-   SIMPLEMIRROR_STORE_PASSWORD=…
-   SIMPLEMIRROR_KEY_ALIAS=simplemirror
-   SIMPLEMIRROR_KEY_PASSWORD=…
-   ```
-
-3. Release bauen:
-
-   ```bash
-   ./gradlew assembleRelease
-   ```
-
-   Ergebnis: `app/build/outputs/apk/release/SimpleMirror-1.0.0-release.apk`, mit R8 verkleinert und optimiert. Fehlt eine der Properties, bricht der Build mit einer Meldung ab, die die fehlenden Namen nennt.
-
-Den Keystore sicher aufbewahren: Ohne ihn lassen sich keine Updates installieren, die eine bereits installierte Version ersetzen.
-
-## Installieren
-
-Die App wird per Sideloading verteilt, nicht über den Play Store:
+- JDK 17 oder neuer zum Starten; Gradle selbst läuft mit JDK 25 und lädt es bei Bedarf herunter
+- Android SDK mit Plattform 37.2 (compileSdk). Der Pfad muss in `ANDROID_HOME` stehen oder als `sdk.dir=…` in `local.properties`; Android Studio legt diese Datei beim Öffnen des Projekts an.
 
 ```bash
-adb install app/build/outputs/apk/release/SimpleMirror-1.0.0-release.apk
+git clone https://github.com/bseunig/simplemirror.git
+cd simplemirror
+export ANDROID_HOME=~/Library/Android/sdk   # Standardpfad unter macOS; Linux: ~/Android/Sdk
+./gradlew assembleDebug                     # Debug-APK, applicationId mit Suffix .debug
+./gradlew installDebug                      # auf verbundenem Gerät oder Emulator installieren
 ```
 
-Alternativ die APK aufs Gerät kopieren und dort öffnen (Installation aus unbekannten Quellen für die jeweilige App erlauben).
-
-## Tests
+Tests:
 
 ```bash
 ./gradlew lint testDebugUnitTest      # Lint und JVM-Unit-Tests
 ./gradlew connectedDebugAndroidTest   # instrumentierte Tests, laufender Emulator nötig
 ```
 
-Die instrumentierten Tests prüfen unter anderem die Symmetrie der Spiegel-Shader auf der GPU, den Export in voller Auflösung und den Collage-Renderer mit einfarbigen Testbildern.
+### Release signieren
 
-## Technik
+Keystore und Passwörter gehören **nicht** ins Repository.
 
-Kotlin, Jetpack Compose, Material 3 Expressive mit Dynamic Color. Ein einziger AGSL-Shader berechnet alle Muster und den Tunnel; die Vorschau und der Export nutzen denselben Shader. Collagen werden per `Canvas` auf ein Bitmap gezeichnet, wobei jedes Foto nur in der benötigten Auflösung geladen wird.
+1. Keystore einmalig außerhalb des Projekts anlegen. Die Angaben unter `-dname` stecken in jeder APK und sind öffentlich, daher keine persönlichen Daten eintragen:
 
-Die verbindliche Spezifikation steht in [SPEC.md](SPEC.md).
+   ```bash
+   keytool -genkeypair -v -keystore ~/keys/simplemirror-release.jks -alias simplemirror \
+       -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Simple Mirror"
+   ```
+
+2. Die vier Werte in `~/.gradle/gradle.properties` eintragen (im Home-Verzeichnis, nicht im Projekt):
+
+   ```properties
+   SIMPLEMIRROR_STORE_FILE=/Users/<name>/keys/simplemirror-release.jks
+   SIMPLEMIRROR_STORE_PASSWORD=…
+   SIMPLEMIRROR_KEY_ALIAS=simplemirror
+   SIMPLEMIRROR_KEY_PASSWORD=…
+   ```
+
+3. `./gradlew assembleRelease` baut die signierte, mit R8 verkleinerte APK. `Release/release.sh` führt zusätzlich Tests und Prüfungen aus, `Release/release.sh --publish` veröffentlicht die geprüfte APK als GitHub-Release.
+
+Den Keystore gut sichern: Ohne ihn lassen sich keine Updates für bereits installierte Fassungen erstellen.
+
+## Entwicklung mit Claude
+
+Simple Mirror ist vollständig mit Claude entstanden: App, Shader, Tests, Skripte und Dokumentation. Nicht von Claude stammen die unter [Lizenz](#lizenz) genannten Komponenten.
+
+Gearbeitet wurde in Meilensteinen nach [SPEC.md](SPEC.md). Die Arbeitsregeln für Claude stehen in [CLAUDE.md](CLAUDE.md).
+
+## Lizenz
+
+Simple Mirror steht unter der [Mozilla Public License 2.0](LICENSE). Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
+
+Simple Mirror enthält:
+
+| Komponente | Lizenz |
+| --- | --- |
+| AndroidX mit Jetpack Compose und Material 3 | Apache License 2.0 |
+| Kotlin-Standardbibliothek und Coroutines | Apache License 2.0 |
+| Icons aus Material Symbols von Google (`app/src/main/res/drawable/ic_*.xml`, ohne `ic_launcher_*`) | Apache License 2.0 |
+| Gradle Wrapper (nur im Repository, nicht in der App) | Apache License 2.0 |
+
+Die Lizenztexte zeigt die App unter „Über diese App“.

@@ -1,6 +1,6 @@
 # SPEC – Simple Mirror (Android)
 
-Stand: 09.11.2026 · Version der Spezifikation: 1.1 (Collage-Modus ergänzt)
+Stand: 26.12.2026 · Version der Spezifikation: 1.2 (Veröffentlichung auf GitHub)
 Autor: Benjamin Seunig · Umsetzung mit Claude Code
 
 > **Hinweis für Claude Code:** Diese Datei ist die verbindliche Grundlage. Arbeite die Meilensteine (Abschnitt 12) nacheinander ab, plane jeden Meilenstein vor der Umsetzung, und frage nach, wenn etwas unklar oder widersprüchlich ist, statt Annahmen zu treffen. Code sparsam kommentieren – nur dort, wo es für das Verständnis nötig ist.
@@ -37,7 +37,7 @@ Ergebnisse werden in der Galerie gespeichert. Die beiden Modi werden **nicht** k
 | Design-System | Material 3 Expressive (`androidx.compose.material3` 1.5.x; falls 1.5.0 bei Umsetzung noch nicht stabil ist, bewusst den aktuellen RC verwenden und das im Commit vermerken) |
 | Build | Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`), Android Gradle Plugin 9.x mit eingebauter Kotlin-Unterstützung (kein separates `org.jetbrains.kotlin.android`-Plugin) |
 | applicationId / Paket | `de.benjaminseunig.simplemirror` |
-| Verteilung | Signierte Release-APK, Sideloading (kein Play Store) |
+| Verteilung | Signierte Release-APK über GitHub-Releases (kein Play Store); automatische Updates über Obtainium statt durch die App selbst, damit sie ohne `INTERNET` auskommt |
 
 **Abhängigkeiten minimal halten.** Erlaubt: Compose-BOM-Bibliotheken, `activity-compose`, `lifecycle-viewmodel-compose`, `lifecycle-runtime-compose`, `material3-adaptive` (bzw. Window-Size-Class-API), `core-ktx`, Test-Bibliotheken. Nicht verwenden: Hilt/Dagger, Coil/Glide, Retrofit/OkHttp, Firebase, Navigation-Bibliotheken (zwei Screens reichen ohne), `material-icons-extended` (stattdessen benötigte Material-Symbols-Icons als Vector Drawables ins Projekt importieren). Jede zusätzliche Abhängigkeit vorher begründen und nachfragen.
 
@@ -177,6 +177,8 @@ Abstände und Radius werden relativ zur Ausgabegröße gespeichert, damit Vorsch
    - **Spiegeln:** „Foto auswählen“ (Galerie) und „Foto aufnehmen“ (Kamera)
    - **Collage:** „Collage erstellen“ (Mehrfachauswahl, 2–9 Fotos)
 
+   Darunter „Über diese App“: Version, Herkunft, Link zum Quelltext (öffnet den Browser) und Lizenztexte.
+
    Optional ein dezentes, generiertes Mandala-Motiv als Dekoration (aus dem eigenen Shader, kein Fremd-Asset).
 2. **Spiegel-Editor:**
    - Obere App-Leiste: Zurück, Titel des Musters, „Zurücksetzen“, „Speichern“.
@@ -221,8 +223,7 @@ Steuerung über Window-Size-Klassen (`currentWindowAdaptiveInfo()` o. Ä.), nich
   ├── effect/          Effekt-Modell (EffectType, Parameter-Klassen), Standardwerte
   ├── render/          AGSL-Shader, PreviewRenderer, ExportRenderer
   ├── collage/         Layout-Katalog (Daten), CollageRenderer (Canvas-Export)
-  ├── image/           Laden/Dekodieren, Cache, Speichern (MediaStore) – von beiden Modi genutzt
-  └── util/
+  └── image/           Laden/Dekodieren, Cache, Speichern (MediaStore) – von beiden Modi genutzt
   ```
 - **MVVM / Unidirectional Data Flow:** `EditorViewModel` und `CollageViewModel` halten jeweils einen unveränderlichen UI-State als `StateFlow`; UI sendet Events (z. B. `SelectEffect`, `UpdateParam`, `ToggleTunnel`, `SelectLayout`, `UpdateCellTransform`, `SwapCells`, `Save`).
 - Zustand (Quell-URIs im Cache, gewähltes Muster bzw. Layout, alle Parameter inkl. Ausschnitt je Zelle) über `SavedStateHandle` sichern, sodass Prozess-Tod und Neustart den jeweiligen Editor wiederherstellen (Bitmaps werden neu dekodiert, nicht gespeichert).
@@ -243,9 +244,9 @@ Steuerung über Window-Size-Klassen (`currentWindowAdaptiveInfo()` o. Ä.), nich
 
 ### 7.3 Export
 - Quellbild in Exportauflösung (≤ 24 MP) neu dekodieren.
-- Rendern des Shaders in voller Auflösung offscreen über GPU: `HardwareRenderer` + `RenderNode` in ein `ImageReader`-Surface (bzw. vergleichbarer, aktueller Weg), Ergebnis über `HardwareBuffer` → `Bitmap.wrapHardwareBuffer` → Kopie als `ARGB_8888` → JPEG.
+- Rendern des Shaders in voller Auflösung offscreen über GPU: `Picture` → `Bitmap.createBitmap(…, Bitmap.Config.HARDWARE)` → Kopie als `ARGB_8888` → JPEG.
 - GPU-Texturlimit beachten: maximale Kantenlänge 8192 px nicht überschreiten. Falls Rendering trotzdem fehlschlägt, mit kleinerer Auflösung erneut versuchen und dies dem Nutzer mitteilen.
-- Alle großen Bitmaps nach Verwendung sofort freigeben (`recycle()` bzw. Referenzen lösen), `HardwareRenderer`/`ImageReader` schließen.
+- Alle großen Bitmaps nach Verwendung sofort freigeben (`recycle()` bzw. Referenzen lösen).
 
 ## 8. Speicher und Performance
 
@@ -271,11 +272,11 @@ Steuerung über Window-Size-Klassen (`currentWindowAdaptiveInfo()` o. Ä.), nich
 ## 10. Build und Release
 
 - Build-Typen: `debug` (Suffix `.debug` an der applicationId, damit Debug- und Release-Version parallel installierbar sind) und `release`.
-- `release`: R8 (`isMinifyEnabled = true`) und `isShrinkResources = true`; ProGuard-Regeln nur falls nötig.
+- `release`: R8 für den gesamten Code samt Entfernen ungenutzter Ressourcen (`optimization { enable = true }`); Keep-Regeln nur falls nötig.
 - Signierung: `signingConfigs.release` liest Pfad, Alias und Passwörter aus Gradle-Properties (`SIMPLEMIRROR_STORE_FILE`, `SIMPLEMIRROR_STORE_PASSWORD`, `SIMPLEMIRROR_KEY_ALIAS`, `SIMPLEMIRROR_KEY_PASSWORD`), die in `~/.gradle/gradle.properties` **außerhalb des Repos** liegen. Fehlen sie, baut `assembleRelease` mit einer klaren Fehlermeldung ab – keine Passwörter im Repo.
 - `.gitignore` muss `*.jks`, `*.keystore`, `local.properties`, `keystore.properties` enthalten.
 - Versionierung: `versionName` nach SemVer (`1.0.0`), `versionCode` ganzzahlig steigend.
-- Ausgabedatei der Release-APK wird umbenannt zu `SimpleMirror-<versionName>.apk` (optional).
+- `Release/release.sh` baut und prüft die Release-APK (`SimpleMirror-<versionName>.apk`), `--publish` veröffentlicht sie nach Rückfrage als GitHub-Release. Das Signaturzertifikat enthält keine persönlichen Angaben und bleibt über alle Fassungen gleich.
 
 ## 11. Qualität und Tests
 
