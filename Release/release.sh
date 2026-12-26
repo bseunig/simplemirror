@@ -66,8 +66,8 @@ case ${1:-} in
     check_apk
     [[ $(gh repo view "$REPO" --json visibility --jq .visibility) == PUBLIC ]] \
       || fail "$REPO ist nicht öffentlich (MPL 2.0: Quelltext muss bereitstehen)"
-    status=$(gh api "repos/$REPO/compare/$commit...main" --jq .status 2>/dev/null) || fail "Commit $commit ist noch nicht auf GitHub"
-    [[ $status == identical || $status == ahead ]] || fail "Commit $commit ist nicht in main enthalten"
+    relation=$(gh api "repos/$REPO/compare/$commit...main" --jq .status 2>/dev/null) || fail "Commit $commit ist noch nicht auf GitHub"
+    [[ $relation == identical || $relation == ahead ]] || fail "Commit $commit ist nicht in main enthalten"
     gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 && fail "$TAG gibt es schon"
 
     print "Version:  $VERSION"

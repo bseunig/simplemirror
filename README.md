@@ -4,9 +4,11 @@ Android-App für Spiegeleffekte und Foto-Collagen. Alles läuft lokal auf dem Ge
 
 > **Vollständig mit Claude entwickelt.** Quelltext, Tests, Skripte und Dokumentation dieses Projekts hat Claude, das KI-Modell von Anthropic, in [Claude Code](https://claude.com/claude-code) geschrieben. Mehr dazu unter [Entwicklung mit Claude](#entwicklung-mit-claude).
 
-| Start | Spiegeln | Collage |
-| --- | --- | --- |
-| ![Startbildschirm mit den Bereichen Spiegeln und Collage](docs/screenshots/start.png) | ![Spiegel-Editor mit Kaleidoskop, Musterleiste und Reglern](docs/screenshots/kaleidoskop.png) | ![Collage-Editor mit drei Bildern und Layout-Auswahl](docs/screenshots/collage.png) |
+<p align="center">
+  <img src="docs/screenshots/start.png" width="32%" alt="Startbildschirm mit den Bereichen Spiegeln und Collage">
+  <img src="docs/screenshots/kaleidoskop.png" width="32%" alt="Spiegel-Editor mit Kaleidoskop, Musterleiste und Reglern">
+  <img src="docs/screenshots/collage.png" width="32%" alt="Collage-Editor mit drei Bildern und Layout-Auswahl">
+</p>
 
 ## Funktionen
 
